@@ -10951,6 +10951,8 @@ class DetailActionButtonsState extends State<DetailActionButtons> {
       item: item,
       startPositionTicks: positionTicks,
       mediaSourceId: widget.selectedMediaSourceId,
+      // Casts play the version Details shows; a remote session ignores it.
+      pinMediaSource: true,
       audioStreamIndex: audioStreamIndex,
       subtitleStreamIndex: subtitleStreamIndex,
     );

@@ -25,8 +25,8 @@ abstract class CastProvider {
 
   Future<List<CastTarget>> discoverTargets(AggregatedItem item);
 
-  /// [pinMediaSource]: the viewer picked [mediaSourceId] (Details), so a
-  /// server that may swap versions (Silo) plays that one.
+  /// [pinMediaSource]: the caller requires [mediaSourceId] itself, so a
+  /// server that can swap versions plays that one.
   Future<void> playToTarget(
     CastTarget target, {
     required AggregatedItem item,

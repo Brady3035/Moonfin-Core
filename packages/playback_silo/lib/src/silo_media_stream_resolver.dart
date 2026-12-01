@@ -92,11 +92,11 @@ class SiloMediaStreamResolver
         appVersion: client.deviceInfo.appVersion,
         capabilities: capabilities,
       );
-      // A version the viewer picked plays as that version, on a server that
-      // can keep an attempt on one file.
+      // A pinned version plays as that version, on a server that can keep an
+      // attempt on one file.
       final pinned =
           file.pinned(
-            picked: pinMediaSource && (mediaSourceId?.isNotEmpty ?? false),
+            requested: pinMediaSource && (mediaSourceId?.isNotEmpty ?? false),
           ) &&
           playable.has('fixed_media_file_v1');
       return {
@@ -228,7 +228,7 @@ class SiloMediaStreamResolver
   /// The request echoes the session's identity and the current plan
   /// (`failed_plan_id`, `plan_attempt_key`, `selected_tracks` exactly as the
   /// plan has them) and resends the start's capabilities and context. A
-  /// version the viewer picked stays picked: Silo keeps the start's
+  /// pinned version stays pinned: Silo keeps the start's
   /// `allow_alternate_versions: false` for every replan.
   /// Interrupted requests are resent with the same id. A terminal answer is
   /// a [PlaybackRefusedException], as is a session an administrator ended
@@ -679,13 +679,12 @@ class _SiloFile {
   final String fileId;
 
   /// Whether Silo must play this version rather than another of the item:
-  /// the item has others, and the viewer [picked] it or it isn't the
-  /// default. Moonfin passes the version it last played on every
-  /// re-resolve too, so an id alone doesn't say the viewer chose the
-  /// default.
-  bool pinned({required bool picked}) =>
+  /// the item has others, and the caller [requested] the pin or it isn't
+  /// the default. Moonfin passes the version it last played on every
+  /// re-resolve too, so an id alone doesn't ask to pin the default.
+  bool pinned({required bool requested}) =>
       sources.length > 1 &&
-      (picked || '${sources.first['Id']}' != fileId);
+      (requested || '${sources.first['Id']}' != fileId);
 
   /// Its mapped `MediaSource`, when Moonfin has one.
   final Map<String, dynamic>? source;

@@ -558,7 +558,7 @@ abstract class MediaStreamResolver {
   }
 
   /// [pinMediaSource] asks the server to play [mediaSourceId] itself, not
-  /// another version of the item it plans better (the viewer picked it).
+  /// another version of the item it plans better.
   /// Servers that always play the source named ignore it.
   Future<StreamResolutionResult> resolve(
     dynamic mediaItem, {

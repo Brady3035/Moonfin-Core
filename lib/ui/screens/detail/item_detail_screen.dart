@@ -6215,14 +6215,11 @@ class DetailActionButtonsState extends State<DetailActionButtons> {
   }
 
   bool _playLaunchInFlight = false;
-  // False while a play Details started on its own (autoPlay from a home row,
-  // search or a menu) launches: the viewer never saw the version, so Silo
-  // keeps its choice of version as for any play from outside Details.
-  bool _pinLaunchVersion = true;
   bool _autoPlayTriggered = false;
   // Auto play asked for again on this open screen (its own episode card) plays
-  // the version it shows, so that play pins; one that opened the screen
-  // doesn't.
+  // the version it shows, so that play pins. One that opened the screen (from a
+  // home row, search or a menu) doesn't: the viewer never saw the version, so a
+  // server that can swap versions still may.
   bool _autoPlayFromScreen = false;
   bool _availableOffline = false;
   DownloadService? _downloadService;
@@ -9367,7 +9364,6 @@ class DetailActionButtonsState extends State<DetailActionButtons> {
   }) async {
     if (_playLaunchInFlight) return;
     _playLaunchInFlight = true;
-    _pinLaunchVersion = pinVersion;
     try {
       final manager = GetIt.instance<PlaybackManager>();
       manager.setBitrateOverride(forceMaxBitrateMbps);
@@ -9379,6 +9375,7 @@ class DetailActionButtonsState extends State<DetailActionButtons> {
         item,
         resume: resume,
         forceTranscode: forceTranscode,
+        pinVersion: pinVersion,
         useExternalPlayer:
             openInExternalPlayer ||
             (PlatformDetection.isTV &&
@@ -9386,7 +9383,6 @@ class DetailActionButtonsState extends State<DetailActionButtons> {
       );
     } finally {
       _playLaunchInFlight = false;
-      _pinLaunchVersion = true;
     }
   }
 
@@ -9577,6 +9573,7 @@ class DetailActionButtonsState extends State<DetailActionButtons> {
     int? audioStreamIndex,
     int? subtitleStreamIndex,
     String? mediaSourceId,
+    bool pinMediaSource = false,
     bool audioSelectionExplicit = false,
     bool subtitleSelectionExplicit = false,
   }) async {
@@ -9615,7 +9612,7 @@ class DetailActionButtonsState extends State<DetailActionButtons> {
       audioSelectionExplicit: applyNow && audioSelectionExplicit,
       subtitleSelectionExplicit: applyNow && subtitleSelectionExplicit,
       mediaSourceId: applyNow ? mediaSourceId : null,
-      pinMediaSource: _pinLaunchVersion,
+      pinMediaSource: applyNow && pinMediaSource,
       enableDirectPlay: directAllowed,
       enableDirectStream: directAllowed,
     );
@@ -9633,7 +9630,7 @@ class DetailActionButtonsState extends State<DetailActionButtons> {
         audioStreamIndex: audioStreamIndex,
         subtitleStreamIndex: subtitleStreamIndex,
         mediaSourceId: mediaSourceId,
-        pinMediaSource: _pinLaunchVersion,
+        pinMediaSource: pinMediaSource,
         audioSelectionExplicit: audioSelectionExplicit,
         subtitleSelectionExplicit: subtitleSelectionExplicit,
       );
@@ -10010,6 +10007,7 @@ class DetailActionButtonsState extends State<DetailActionButtons> {
   Future<void> _playInternal(
     BuildContext context,
     AggregatedItem item, {
+    required bool pinVersion,
     bool resume = false,
     bool forceTranscode = false,
     bool useExternalPlayer = false,
@@ -10400,6 +10398,7 @@ class DetailActionButtonsState extends State<DetailActionButtons> {
                 audioStreamIndex: audioStreamIndex,
                 subtitleStreamIndex: subtitleStreamIndex,
                 mediaSourceId: widget.selectedMediaSourceId,
+                pinMediaSource: pinVersion,
                 audioSelectionExplicit: viewModel.selectedAudioIndex != null,
                 subtitleSelectionExplicit:
                     viewModel.selectedSubtitleIndex != null,
@@ -10477,6 +10476,7 @@ class DetailActionButtonsState extends State<DetailActionButtons> {
                     audioStreamIndex: epAudioStreamIndex,
                     subtitleStreamIndex: epSubtitleStreamIndex,
                     mediaSourceId: selectedMediaSourceId,
+                    pinMediaSource: pinVersion,
                     audioSelectionExplicit:
                         viewModel.selectedAudioIndex != null,
                     subtitleSelectionExplicit:
@@ -10791,6 +10791,7 @@ class DetailActionButtonsState extends State<DetailActionButtons> {
               audioStreamIndex: audioStreamIndex,
               subtitleStreamIndex: subtitleStreamIndex,
               mediaSourceId: selectedMediaSourceId,
+              pinMediaSource: pinVersion,
               audioSelectionExplicit: viewModel.selectedAudioIndex != null,
               subtitleSelectionExplicit:
                   viewModel.selectedSubtitleIndex != null,

@@ -646,8 +646,9 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
   void _onScroll() {
     if (!mounted) return;
 
-    // Ahead of the isTV return below, so a D-pad walk down a collection pulls
-    // the next page the same way a touch scroll does.
+    // Runs on TV too (unlike `_navbarScrollSync` below, which has
+    // `allowOnTv: false`), so a D-pad walk down a collection pulls the next
+    // page the same way a touch scroll does.
     if (_vm.item?.type == 'BoxSet' && _scrollController.hasClients) {
       final pos = _scrollController.position;
       final maxExtent = pos.maxScrollExtent;

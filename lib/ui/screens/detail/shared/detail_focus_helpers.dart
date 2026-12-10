@@ -8,18 +8,11 @@ abstract final class DetailFocusHelpers {
 
   /// Moves D-pad focus to the app's navigation bar.
   ///
-  /// When [scrollController] is provided and attached, scrolls back to the top
-  /// first (animated when [animate] is true, immediate jump otherwise).
-  static bool focusNavbar({
-    ScrollController? scrollController,
-    bool animate = false,
-  }) {
+  /// When [scrollController] is provided and attached, jumps back to the top
+  /// first.
+  static bool focusNavbar({ScrollController? scrollController}) {
     if (scrollController != null && scrollController.hasClients) {
-      if (animate) {
-        _animateScrollToTop(scrollController.position);
-      } else {
-        scrollController.jumpTo(0);
-      }
+      scrollController.jumpTo(0);
     }
     return NavigationLayout.focusNavbar();
   }
@@ -46,9 +39,6 @@ class DetailRowFocusMemory {
     _remembered.remove(rowNode);
     return rowNode;
   }
-
-  /// Clears all remembered row targets.
-  void clear() => _remembered.clear();
 }
 
 /// Deduplicates scroll-offset navbar hide/reveal notifications for detail
@@ -65,8 +55,6 @@ class DetailNavbarScrollSync {
   final bool allowOnTv;
   bool _shown = true;
 
-  bool get isShown => _shown;
-
   /// Updates the navbar visibility for [offset] and invokes [onToggleNavbar]
   /// only when the visibility state changes.
   void update(double offset, ValueChanged<bool>? onToggleNavbar) {
@@ -76,9 +64,6 @@ class DetailNavbarScrollSync {
     _shown = shown;
     onToggleNavbar?.call(shown);
   }
-
-  /// Resets the tracked state back to shown.
-  void reset() => _shown = true;
 }
 
 /// Smoothly scrolls a position back to the top. Ignore if already there.
@@ -107,13 +92,7 @@ class _NavbarFocusPoint extends StatelessWidget {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           final scrollable = Scrollable.maybeOf(context);
           if (scrollable == null) return;
-          final position = scrollable.position;
-          if (position.pixels <= position.minScrollExtent) return;
-          position.animateTo(
-            position.minScrollExtent,
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOut,
-          );
+          _animateScrollToTop(scrollable.position);
         });
       },
       onKeyEvent: (_, event) {

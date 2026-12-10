@@ -1166,12 +1166,9 @@ class _SpotlightCardsBuilder {
       respectKidsMode: false,
     );
     if (items.isEmpty) return null;
-    final groups = DetailSectionCatalog.resolveCollectionGroups(
-      vm,
-      prefs,
+    final groups = DetailSectionCatalog.groupCollectionItems(
+      items,
       l10n,
-      respectKidsMode: false,
-      requireBoxSetType: false,
       otherLabel: l10n.spotlightMoviesAndShows,
     );
     final movies = [

@@ -88,13 +88,8 @@ class DetailMetadataProfile {
     genreSeparator: ' \u00b7 ',
   );
 
-  /// Spotlight detail hero metadata line.
-  static const spotlight = DetailMetadataProfile(
-    includeRuntimeIcon: true,
-    includeSeasonEpisodeCount: true,
-    episodeCodeStyle: DetailEpisodeCodeStyle.compact,
-    genreSeparator: ' \u00b7 ',
-  );
+  /// Spotlight detail hero metadata line (shares Modern's token rules).
+  static const spotlight = modern;
 
   /// Nouveau hero inline metadata line (genres/status/Seerr/upcoming live in
   /// their own hero rows).
@@ -212,7 +207,7 @@ abstract final class DetailMetadataResolver {
       switch (entry) {
         case DetailMetadataItem.year:
           if (profile.useMarqueeSpecialTypes && item.type == 'BoxSet') {
-            final span = _yearSpan([
+            final span = yearSpan([
               ...collectionItems,
               ...missingCollectionItems,
             ]);
@@ -364,7 +359,7 @@ abstract final class DetailMetadataResolver {
                 : l10n.trackCount(tracks.length),
           ),
         );
-        final total = _totalRuntimeLabel(tracks);
+        final total = totalRuntimeLabel(tracks);
         if (total != null) {
           tokens.add(DetailMetaTextToken(entry, total));
         }
@@ -379,7 +374,7 @@ abstract final class DetailMetadataResolver {
         if (tracks.isNotEmpty) {
           tokens.add(DetailMetaTextToken(entry, l10n.trackCount(tracks.length)));
         }
-        final total = _totalRuntimeLabel(tracks);
+        final total = totalRuntimeLabel(tracks);
         if (total != null) {
           tokens.add(DetailMetaTextToken(entry, total));
         }
@@ -467,7 +462,8 @@ abstract final class DetailMetadataResolver {
     return h > 0 ? '${h}h ${m}m' : '${m}m';
   }
 
-  static String? _yearSpan(List<AggregatedItem> items) {
+  /// `"2001–2003"` from the titles' years, one year when they agree, or null.
+  static String? yearSpan(List<AggregatedItem> items) {
     final years = [for (final i in items) ?i.productionYear];
     if (years.isEmpty) return null;
     years.sort();
@@ -476,7 +472,8 @@ abstract final class DetailMetadataResolver {
         : '${years.first}\u2013${years.last}';
   }
 
-  static String? _totalRuntimeLabel(Iterable<AggregatedItem> items) {
+  /// Total runtime of [items] in short form (`"1h 14m"`), or null when zero.
+  static String? totalRuntimeLabel(Iterable<AggregatedItem> items) {
     var total = Duration.zero;
     for (final item in items) {
       if (item.runtime != null) total += item.runtime!;

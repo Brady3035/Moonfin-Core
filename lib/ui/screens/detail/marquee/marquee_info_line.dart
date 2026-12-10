@@ -191,12 +191,6 @@ class MarqueeInfoLine extends StatelessWidget {
 
 /// "2001–2003" from the titles' years, one year when they agree, null with
 /// none.
-String? marqueeYearSpan(List<AggregatedItem> items) {
-  final years = [for (final i in items) ?i.productionYear];
-  if (years.isEmpty) return null;
-  years.sort();
-  return years.first == years.last
-      ? '${years.first}'
-      : '${years.first}–${years.last}';
-}
+String? marqueeYearSpan(List<AggregatedItem> items) =>
+    DetailMetadataResolver.yearSpan(items);
 

@@ -82,6 +82,25 @@ abstract final class DetailSectionCatalog {
     return a.name.toLowerCase().compareTo(b.name.toLowerCase());
   }
 
+  /// Groups an already-merged list of collection [items] into
+  /// `('movies' | 'series' | 'other', label, items)`.
+  static List<(String, String, List<AggregatedItem>)> groupCollectionItems(
+    List<AggregatedItem> items,
+    AppLocalizations l10n, {
+    String? otherLabel,
+  }) {
+    final movies = items.where((i) => i.type == 'Movie').toList();
+    final series = items.where((i) => i.type == 'Series').toList();
+    final other = items
+        .where((i) => i.type != 'Movie' && i.type != 'Series')
+        .toList();
+    return [
+      if (movies.isNotEmpty) ('movies', l10n.movies, movies),
+      if (series.isNotEmpty) ('series', l10n.series, series),
+      if (other.isNotEmpty) ('other', otherLabel ?? l10n.other, other),
+    ];
+  }
+
   /// Splits a BoxSet's items into `('movies' | 'series' | 'other', label, items)`.
   ///
   /// When [mergePerKind] is false (default), missing collection items are merged
@@ -100,55 +119,52 @@ abstract final class DetailSectionCatalog {
     int Function(AggregatedItem, AggregatedItem)? sortOther,
     String? otherLabel,
   }) {
+    assert(
+      mergePerKind ||
+          (sortMovies == null && sortSeries == null && sortOther == null),
+      'sortMovies/sortSeries/sortOther require mergePerKind: true',
+    );
     if (requireBoxSetType && vm.item?.type != 'BoxSet') return const [];
     final showMissing = showsMissingCollectionItems(
       prefs,
       respectKidsMode: respectKidsMode,
     );
 
-    final List<AggregatedItem> movies;
-    final List<AggregatedItem> series;
-    final List<AggregatedItem> other;
-
-    if (mergePerKind) {
-      final libraryMovies = vm.collectionItems
-          .where((i) => i.type == 'Movie')
-          .toList();
-      if (sortMovies != null) libraryMovies.sort(sortMovies);
-      final missingMovies = vm.missingCollectionItems
-          .where((i) => i.type == 'Movie')
-          .toList();
-      movies = showMissing
-          ? mergeMissingByReleaseOrder(libraryMovies, missingMovies)
-          : libraryMovies;
-
-      final librarySeries = vm.collectionItems
-          .where((i) => i.type == 'Series')
-          .toList();
-      if (sortSeries != null) librarySeries.sort(sortSeries);
-      final missingSeries = vm.missingCollectionItems
-          .where((i) => i.type == 'Series')
-          .toList();
-      series = showMissing
-          ? mergeMissingByReleaseOrder(librarySeries, missingSeries)
-          : librarySeries;
-
-      other = vm.collectionItems
-          .where((i) => i.type != 'Movie' && i.type != 'Series')
-          .toList();
-      if (sortOther != null) other.sort(sortOther);
-    } else {
+    if (!mergePerKind) {
       final items = mergedCollectionItems(
         vm,
         prefs,
         respectKidsMode: respectKidsMode,
       );
-      movies = items.where((i) => i.type == 'Movie').toList();
-      series = items.where((i) => i.type == 'Series').toList();
-      other = items
-          .where((i) => i.type != 'Movie' && i.type != 'Series')
-          .toList();
+      return groupCollectionItems(items, l10n, otherLabel: otherLabel);
     }
+
+    final libraryMovies = vm.collectionItems
+        .where((i) => i.type == 'Movie')
+        .toList();
+    if (sortMovies != null) libraryMovies.sort(sortMovies);
+    final missingMovies = vm.missingCollectionItems
+        .where((i) => i.type == 'Movie')
+        .toList();
+    final movies = showMissing
+        ? mergeMissingByReleaseOrder(libraryMovies, missingMovies)
+        : libraryMovies;
+
+    final librarySeries = vm.collectionItems
+        .where((i) => i.type == 'Series')
+        .toList();
+    if (sortSeries != null) librarySeries.sort(sortSeries);
+    final missingSeries = vm.missingCollectionItems
+        .where((i) => i.type == 'Series')
+        .toList();
+    final series = showMissing
+        ? mergeMissingByReleaseOrder(librarySeries, missingSeries)
+        : librarySeries;
+
+    final other = vm.collectionItems
+        .where((i) => i.type != 'Movie' && i.type != 'Series')
+        .toList();
+    if (sortOther != null) other.sort(sortOther);
 
     return [
       if (movies.isNotEmpty) ('movies', l10n.movies, movies),

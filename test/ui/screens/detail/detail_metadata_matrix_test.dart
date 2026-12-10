@@ -382,7 +382,9 @@ void main() {
     'Type': 'MusicAlbum',
     'ProductionYear': 2021,
     'Genres': ['Electronic', 'Ambient'],
-    'RunTimeTicks': fortyFiveMinTicks,
+    // Distinct from the 45m track sum so the Marquee test proves it totals
+    // tracks rather than reading the album's own RunTimeTicks.
+    'RunTimeTicks': 10 * 60 * 10000000,
   };
 
   List<Map<String, dynamic>> albumTracks() => [
@@ -470,7 +472,7 @@ void main() {
     }
   });
 
-  group('Season metadata matrix across 5 styles', () {
+  group('Season metadata matrix across 4 styles', () {
     for (final style in const ['Classic', 'Modern', 'Spotlight', 'Nouveau']) {
       testWidgets('$style handles Season episode count per style rule', (
         tester,
@@ -509,8 +511,8 @@ void main() {
           expect(texts, contains('S2:E5'));
         } else if (style == 'Nouveau') {
           expect(texts, contains('S2 E5'));
-        } else if (style == 'Classic') {
-          expect(texts, isNot(contains('S2:E5')));
+        } else if (style == 'Classic' || style == 'Marquee') {
+          expect(joined, isNot(contains('S2:E5')));
         }
         await disposeTree(tester);
       });
@@ -581,6 +583,26 @@ void main() {
         expect(joined, contains('2024'));
         expect(joined, isNot(contains('PG-13')));
         expect(joined.toLowerCase(), isNot(contains('sci-fi')));
+        await disposeTree(tester);
+      });
+
+      testWidgets('$style respects reordered metadata layout prefs', (
+        tester,
+      ) async {
+        await prefs.set(
+          detailMetadataLayout.orderPreference,
+          '${DetailMetadataItem.parentalRating.id},${DetailMetadataItem.year.id}',
+        );
+
+        final vm = await loadVm(movieRaw());
+        final texts = await pumpAndCollectText(tester, style, vm);
+        final joined = texts.join('\n');
+
+        final ratingIdx = joined.indexOf('PG-13');
+        final yearIdx = joined.indexOf('2024');
+        expect(ratingIdx, greaterThanOrEqualTo(0));
+        expect(yearIdx, greaterThanOrEqualTo(0));
+        expect(ratingIdx, lessThan(yearIdx));
         await disposeTree(tester);
       });
     }

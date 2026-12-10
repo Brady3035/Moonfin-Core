@@ -236,6 +236,8 @@ class _AlbumMeta extends StatelessWidget {
 }
 
 class _AlbumActions extends StatelessWidget {
+  /// Plays and shuffles [item] as the other styles' Play and Shuffle do.
+  final DetailActionController actions;
   final AggregatedItem item;
   final List<AggregatedItem> tracks;
   final FocusNode? playFocusNode;
@@ -247,6 +249,7 @@ class _AlbumActions extends StatelessWidget {
   final VoidCallback? onDeletePlaylist;
 
   const _AlbumActions({
+    required this.actions,
     required this.item,
     required this.tracks,
     this.playFocusNode,
@@ -258,48 +261,12 @@ class _AlbumActions extends StatelessWidget {
     this.onDeletePlaylist,
   });
 
-  void _playAndOpen(
-    BuildContext context,
-    PlaybackManager manager,
-    List<AggregatedItem> queue,
-  ) {
-    final isAudioQueue = queue.every(_isAudioItem);
-    unawaited(() async {
-      try {
-        await launchPlayerWhilePreparing(
-          context,
-          manager: manager,
-          destination: isAudioQueue
-              ? Destinations.audioPlayer
-              : Destinations.videoPlayer,
-          startPlayback: (launchSession) async {
-            await runPlaybackStart(
-              launchSession,
-              () => manager.playItems(queue),
-            );
-            return true;
-          },
-        );
-      } catch (_) {
-        return;
-      }
-    }());
-  }
-
-  bool _isAudioItem(AggregatedItem item) {
-    final mediaType = item.rawData['MediaType'] as String?;
-    return item.type == 'Audio' ||
-        item.type == 'AudioBook' ||
-        mediaType == 'Audio';
-  }
-
   @override
   Widget build(BuildContext context) {
-    final manager = GetIt.instance<PlaybackManager>();
     final offlineRepo = GetIt.instance<OfflineRepository>();
     final trackIds = tracks.map((track) => track.id).toSet();
     if (trackIds.isEmpty) {
-      return _buildActions(context, manager, false);
+      return _buildActions(context, false);
     }
 
     return StreamBuilder<List<DownloadedItem>>(
@@ -313,16 +280,12 @@ class _AlbumActions extends StatelessWidget {
                   trackIds.contains(row.itemId),
             ) ??
             false;
-        return _buildActions(context, manager, hasDownloadedTracks);
+        return _buildActions(context, hasDownloadedTracks);
       },
     );
   }
 
-  Widget _buildActions(
-    BuildContext context,
-    PlaybackManager manager,
-    bool hasDownloadedTracks,
-  ) {
+  Widget _buildActions(BuildContext context, bool hasDownloadedTracks) {
     final l10n = AppLocalizations.of(context);
     final hasPlay = tracks.isNotEmpty;
     final rawButtons = <_DetailActionButton>[
@@ -335,7 +298,13 @@ class _AlbumActions extends StatelessWidget {
           onArrowDown: onPlayDown,
           onPressed: () {
             if (tracks.isEmpty) return;
-            _playAndOpen(context, manager, tracks);
+            unawaited(
+              actions.playItem(
+                context,
+                item,
+                resume: watchStateOf(item).hasProgress,
+              ),
+            );
           },
         ),
         if (tracks.length > 1)
@@ -345,8 +314,7 @@ class _AlbumActions extends StatelessWidget {
             onArrowDown: onPlayDown,
             onPressed: () {
               if (tracks.isEmpty) return;
-              final shuffled = List<AggregatedItem>.from(tracks)..shuffle();
-              _playAndOpen(context, manager, shuffled);
+              actions.shuffleItem(context, item);
             },
           ),
       ],

@@ -458,9 +458,35 @@ class _DetailContentState extends State<_DetailContent> {
     if (mounted) setState(() {});
   }
 
+  // The album, playlist and artist header's actions, made on first use.
+  // The other items' button rows make their own. A playlist plays the
+  // tracks as sorted and filtered on screen.
+  DetailActionController? _albumActions;
+  final _retiredAlbumActions = <DetailActionController>[];
+  List<AggregatedItem>? _displayedPlaylistTracks;
+
+  DetailActionController _albumActionsFor(ItemDetailViewModel vm) {
+    final held = _albumActions;
+    if (held != null && identical(held.viewModel, vm)) return held;
+    if (held != null) _retiredAlbumActions.add(held);
+    return _albumActions = DetailActionController(
+      DetailActionStateHost(
+        this,
+        viewModel: vm,
+        readItemId: () => vm.item?.id,
+        readSelectedMediaSourceId: () => widget.selectedMediaSourceId,
+        onSourceChanged: (id) => widget.onSelectedMediaSourceChanged(id),
+        readPlaylistTracksOverride: () => _displayedPlaylistTracks,
+      ),
+    )..attach();
+  }
+
   @override
   void didUpdateWidget(covariant _DetailContent oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (identical(_albumActions?.viewModel, widget.viewModel)) {
+      _albumActions!.hostUpdated();
+    }
     final newId = widget.viewModel.item?.id;
     final oldId = oldWidget.viewModel.item?.id;
     if (newId != oldId) {
@@ -507,6 +533,10 @@ class _DetailContentState extends State<_DetailContent> {
 
   @override
   void dispose() {
+    _albumActions?.dispose();
+    for (final actions in _retiredAlbumActions) {
+      actions.dispose();
+    }
     widget.prefs.removeListener(_onPrefsChanged);
     _scrollController.dispose();
     _contentFocusNode.dispose();
@@ -2201,6 +2231,7 @@ class _DetailContentState extends State<_DetailContent> {
       _ArtistHeader(item: item, imageApi: viewModel.imageApi),
       const SizedBox(height: 16),
       _AlbumActions(
+        actions: _albumActionsFor(viewModel),
         item: item,
         tracks: viewModel.tracks,
         playFocusNode: widget.initialFocusNode,
@@ -2259,6 +2290,7 @@ class _DetailContentState extends State<_DetailContent> {
             randomSeed: _playlistRandomSeed,
           )
         : viewModel.tracks;
+    _displayedPlaylistTracks = isPlaylist ? displayedTracks : null;
 
     final canDownloadAll =
         userCanDownload() &&
@@ -2286,6 +2318,7 @@ class _DetailContentState extends State<_DetailContent> {
       ),
       const SizedBox(height: 16),
       _AlbumActions(
+        actions: _albumActionsFor(viewModel),
         item: item,
         tracks: displayedTracks,
         playFocusNode: _albumPlayButtonNode,

@@ -247,6 +247,7 @@ void main() {
     _ItemsApi api,
     Widget Function(ItemDetailViewModel vm) body, {
     bool loadFirst = true,
+    bool scroll = true,
   }) async {
     tester.view.physicalSize = const Size(1920, 1080);
     tester.view.devicePixelRatio = 1.0;
@@ -266,7 +267,7 @@ void main() {
         GoRoute(
           path: '/',
           builder: (context, state) => Scaffold(
-            body: SingleChildScrollView(child: body(vm)),
+            body: scroll ? SingleChildScrollView(child: body(vm)) : body(vm),
           ),
         ),
         // Auto play replaces the page with the item's own route first.
@@ -542,6 +543,80 @@ void main() {
       }
     });
     expectPlay(['row-ap'], audio: 1, subtitle: 2);
+  });
+
+  // Since #358 Classic's album header plays through the same controller
+  // as the other styles: Play resumes at the first part-played track.
+  _ItemsApi classicAlbum() {
+    when(
+      () => GetIt.instance<OfflineRepository>().watchItems(),
+    ).thenAnswer((_) => Stream.value(const []));
+    Map<String, dynamic> track(String id, int n, {int ticks = 0}) => {
+      'Id': id,
+      'Name': id,
+      'Type': 'Audio',
+      'MediaType': 'Audio',
+      'ServerId': 'server-1',
+      'IndexNumber': n,
+      'AlbumId': 'album-c',
+      'UserData': {
+        'Played': false,
+        'IsFavorite': false,
+        'PlaybackPositionTicks': ticks,
+      },
+    };
+    final tracks = [
+      track('c1', 1),
+      track('c2', 2, ticks: 100000000),
+      track('c3', 3),
+    ];
+    return _ItemsApi({
+        'Id': 'album-c',
+        'Name': 'album-c',
+        'Type': 'MusicAlbum',
+        'ServerId': 'server-1',
+        'IsFolder': true,
+        'ChildCount': 3,
+        'UserData': {'Played': false, 'IsFavorite': false, 'PlayedPercentage': 40},
+      })
+      ..children.addAll(tracks)
+      ..episodes.addAll(tracks);
+  }
+
+  Future<void> tapAndLaunch(WidgetTester tester, String label) async {
+    await tester.tap(find.text(label).first);
+    await launch(tester, () async {
+      for (var i = 0; i < 40 && manager.plays.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+    });
+  }
+
+  testWidgets('classic album play resumes at the part-played track', (
+    tester,
+  ) async {
+    await pumpPage(
+      tester,
+      classicAlbum(),
+      (vm) => classicDetailContentForTesting(viewModel: vm, prefs: prefs),
+      scroll: false,
+    );
+    await tapAndLaunch(tester, 'Play');
+    expect(manager.plays, hasLength(1));
+    expect(manager.plays.single.ids, ['c1', 'c2', 'c3']);
+    expect(manager.plays.single.startIndex, 1);
+  });
+
+  testWidgets('classic album shuffle plays every track', (tester) async {
+    await pumpPage(
+      tester,
+      classicAlbum(),
+      (vm) => classicDetailContentForTesting(viewModel: vm, prefs: prefs),
+      scroll: false,
+    );
+    await tapAndLaunch(tester, 'Shuffle');
+    expect(manager.plays, hasLength(1));
+    expect(manager.plays.single.ids.toSet(), {'c1', 'c2', 'c3'});
   });
 
   testWidgets('album play', (tester) async {

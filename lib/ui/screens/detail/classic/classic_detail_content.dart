@@ -478,14 +478,14 @@ class _DetailContentState extends State<_DetailContent> {
         onSourceChanged: (id) => widget.onSelectedMediaSourceChanged(id),
         readPlaylistTracksOverride: () => _displayedPlaylistTracks,
       ),
-    )..attach();
+    )..attach(autoPlay: widget.autoPlay);
   }
 
   @override
   void didUpdateWidget(covariant _DetailContent oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (identical(_albumActions?.viewModel, widget.viewModel)) {
-      _albumActions!.hostUpdated();
+      _albumActions!.hostUpdated(autoPlay: widget.autoPlay);
     }
     final newId = widget.viewModel.item?.id;
     final oldId = oldWidget.viewModel.item?.id;

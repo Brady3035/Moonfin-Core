@@ -1377,6 +1377,7 @@ class NouveauDetailContentState extends State<NouveauDetailContent> {
       fallbackUrl: backdropUrl,
       alignment: portrait ? Alignment.topCenter : Alignment.centerRight,
       fadeInDuration: Duration.zero,
+      keepSwitcherMounted: true,
       overlays: [
         ColoredBox(color: scrim.withValues(alpha: overlayAlpha)),
 

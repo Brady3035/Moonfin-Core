@@ -1542,7 +1542,7 @@ class _MarqueeDetailContentState extends State<MarqueeDetailContent>
       // The phone's art has its own box at the top of the page, so the
       // fit-to-width backdrop setting doesn't apply.
       applyBackdropFit: !m.isPhone,
-      alignment: m.isPhone ? Alignment.center : Alignment.topRight,
+      alignment: m.isPhone ? Alignment.topCenter : Alignment.topRight,
       imageOverlays: [
         ColoredBox(color: AppColors.black.withValues(alpha: dim)),
         DecoratedBox(

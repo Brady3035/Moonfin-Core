@@ -36,6 +36,11 @@ class DetailBackdrop extends StatelessWidget {
   /// Defaults to `GlassSettings.capSigma(blurAmount(prefs))`.
   final double? blurSigmaOverride;
 
+  /// When true, keeps [FullscreenBackdropSwitcher] mounted even when no URL is
+  /// active so a subsequent null-to-URL transition cross-fades in via
+  /// `didUpdateWidget` instead of popping in on mount.
+  final bool keepSwitcherMounted;
+
   /// Optional widget rendered directly above the image only when an image URL
   /// is active (e.g. Modern's Person portrait [BackdropFilter] blur + scrim).
   final List<Widget> imageOverlays;
@@ -56,6 +61,7 @@ class DetailBackdrop extends StatelessWidget {
     this.transitionDuration = const Duration(milliseconds: 350),
     this.fadeInDuration,
     this.blurSigmaOverride,
+    this.keepSwitcherMounted = false,
     this.imageOverlays = const [],
     this.overlays = const [],
   });
@@ -74,11 +80,11 @@ class DetailBackdrop extends StatelessWidget {
             : null;
 
     Widget? imageLayer;
-    if (activeUrl != null) {
+    if (activeUrl != null || (!useOfflineAwareImage && keepSwitcherMounted)) {
       final Widget rawImage;
       if (useOfflineAwareImage) {
         rawImage = OfflineAwareImage(
-          imageUrl: activeUrl,
+          imageUrl: activeUrl!,
           fit: BoxFit.cover,
           alignment: alignment,
           fadeInDuration: fadeInDuration ?? Duration.zero,
@@ -103,7 +109,8 @@ class DetailBackdrop extends StatelessWidget {
               ? (imageUrl) => BoundedNetworkImage(
                     imageUrl: imageUrl,
                     alignment: alignment,
-                    memCacheWidth: BackgroundService.backdropBlurredDecodeWidth,
+                    sourceAspectRatio: 16 / 9,
+                    maxWidth: ArtworkDecode.maxSourceWidth,
                     blurSigma: sigma,
                     priority: ImageFetchPriority.high,
                     errorBuilder: (_, _, _) => const SizedBox.shrink(),
@@ -120,10 +127,8 @@ class DetailBackdrop extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         ColoredBox(color: baseColor),
-        if (imageLayer != null) ...[
-          imageLayer,
-          ...imageOverlays,
-        ],
+        ?imageLayer,
+        if (activeUrl != null) ...imageOverlays,
         ...overlays,
       ],
     );

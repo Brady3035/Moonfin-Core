@@ -358,10 +358,11 @@ void main() {
         images.any(
           (img) =>
               img.imageUrl == 'http://test/backdrop/movie-bd-1?tag=bd-tag-1' &&
-              img.blurSigma > 0,
+              img.blurSigma > 0 &&
+              img.maxWidth == ArtworkDecode.maxSourceWidth,
         ),
         isTrue,
-        reason: 'Stage should blur its backdrop when blur amount > 0',
+        reason: 'Stage should blur its backdrop at full source width when blur amount > 0',
       );
       await disposeTree(tester);
     });
@@ -482,6 +483,27 @@ void main() {
         expect(find.byType(FullscreenBackdropSwitcher), findsNothing);
       });
     }
+    testWidgets('Nouveau keeps FullscreenBackdropSwitcher mounted when URL starts null', (
+      tester,
+    ) async {
+      await prefs.set(UserPreferences.detailsBackdropEnabled, true);
+      final vm = await loadVm({
+        'Id': 'movie-no-bd',
+        'Name': 'No Backdrop Yet',
+        'Type': 'Movie',
+        'Overview': 'Loading art.',
+        'RunTimeTicks': 72000000000,
+        'ProviderIds': const {},
+      });
+
+      await pumpStyle(tester, 'Nouveau', vm);
+      expect(tester.takeException(), isNull);
+      final switcher = tester.widget<FullscreenBackdropSwitcher>(
+        find.byType(FullscreenBackdropSwitcher),
+      );
+      expect(switcher.imageUrl, isNull);
+      await disposeTree(tester);
+    });
   });
 
   group('Person portrait backdrop fallback', () {

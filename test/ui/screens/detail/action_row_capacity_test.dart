@@ -135,6 +135,20 @@ void main() {
         ),
         6,
       );
+      expect(
+        DetailButtonCapacity.resolveMaxVisible(
+          prefLimit: 3,
+          hardCap: true,
+        ),
+        4,
+      );
+      expect(
+        DetailButtonCapacity.resolveMaxVisible(
+          prefLimit: 0,
+          hardCap: true,
+        ),
+        isNull,
+      );
     });
 
     test('compactAdjustment subtracts from a non-null resolved cap', () {

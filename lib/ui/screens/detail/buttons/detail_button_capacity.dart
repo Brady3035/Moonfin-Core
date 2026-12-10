@@ -18,8 +18,9 @@ abstract final class DetailButtonCapacity {
   /// - [hardCap]: when true, a positive [prefLimit] is clamped to [autoCap]
   ///   and `-1` (Unlimited) still falls back to [autoCap] (used by Frost,
   ///   QuickLook, Marquee, and narrow Stage).
-  /// - [compactAdjustment]: subtracted from the resolved count when non-null
-  ///   (Marquee's compact row shows one extra button for the same count).
+  /// - [compactAdjustment]: subtracted from the resolved count when that count
+  ///   is non-null (Marquee's compact row shows one extra button for the same
+  ///   count).
   static int? resolveMaxVisible({
     required int prefLimit,
     int? autoCap,
@@ -27,10 +28,8 @@ abstract final class DetailButtonCapacity {
     int compactAdjustment = 0,
   }) {
     final int? base;
-    if (hardCap) {
-      assert(autoCap != null, 'hardCap requires a non-null autoCap');
-      final cap = autoCap!;
-      base = prefLimit > 0 && prefLimit + 1 < cap ? prefLimit + 1 : cap;
+    if (hardCap && autoCap != null) {
+      base = prefLimit > 0 && prefLimit + 1 < autoCap ? prefLimit + 1 : autoCap;
     } else if (prefLimit == -1) {
       base = null;
     } else if (prefLimit > 0) {

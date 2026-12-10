@@ -106,14 +106,12 @@ class _ExpandableBiographyState extends State<ExpandableBiography> {
       return true;
     }
 
-    final focusNavbar = NavigationLayout.focusNavbarNotifier.value;
-    if (focusNavbar != null) {
+    if (DetailFocusHelpers.hasNavbarFocusTarget) {
       final scrollable = Scrollable.maybeOf(context);
       if (scrollable != null) {
         _animateScrollToTop(scrollable.position);
       }
-      focusNavbar();
-      return true;
+      return DetailFocusHelpers.focusNavbar();
     }
 
     return false;

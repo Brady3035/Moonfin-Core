@@ -145,17 +145,11 @@ class NouveauDetailContentState extends State<NouveauDetailContent> {
 
   ItemDetailViewModel get _vm => widget.viewModel;
 
-  bool _usePortraitLayout(BuildContext context) {
-    final size = MediaQuery.sizeOf(context);
+  bool _usePortraitLayout(BuildContext context) =>
+      detailUsePortraitLayout(context);
 
-    return size.height > size.width;
-  }
-
-  bool _isPhonePortrait(BuildContext context) {
-    final size = MediaQuery.sizeOf(context);
-
-    return size.height > size.width && size.width < 600;
-  }
+  bool _isPhonePortrait(BuildContext context) =>
+      detailIsPhonePortrait(context);
 
   List<Map<String, dynamic>> get _visibleActors =>
       _visibility.shows(DetailSection.cast) ? _vm.actors : const [];

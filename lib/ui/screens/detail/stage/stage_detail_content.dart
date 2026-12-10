@@ -11,7 +11,6 @@ import '../../../../preference/detail_section_layout.dart';
 import '../../../../preference/user_preferences.dart';
 import '../../../widgets/bottom_nav/bottom_navbar.dart';
 import '../../../widgets/live_tv/incomplete_recording.dart';
-import '../../../widgets/navigation_layout.dart';
 import '../../../widgets/rating_display.dart';
 import '../../../widgets/seerr/seerr_item_status.dart';
 import '../detail_layout_metrics.dart';
@@ -99,7 +98,7 @@ class _StageDetailContentState extends State<StageDetailContent>
       (_actionNeighbour(from, down: false) ?? play)?.requestFocus();
       return;
     }
-    if (navbarIsTop && NavigationLayout.focusNavbarNotifier.value != null) {
+    if (navbarIsTop && DetailFocusHelpers.hasNavbarFocusTarget) {
       toNavbar();
     } else {
       play?.requestFocus();

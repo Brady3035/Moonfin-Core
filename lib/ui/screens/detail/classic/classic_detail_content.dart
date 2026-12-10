@@ -213,24 +213,14 @@ class _DetailContentState extends State<_DetailContent> {
 
   bool _tryFocusNavbar() {
     _scrollMainToTop();
-
-    final focusNavbar = NavigationLayout.focusNavbarNotifier.value;
-    if (focusNavbar != null) {
-      focusNavbar();
-      return true;
-    }
-    return false;
+    return DetailFocusHelpers.focusNavbar();
   }
 
   bool _tryFocusSidebar() {
     if (prefs.get(UserPreferences.navbarPosition) != NavbarPosition.left) {
       return false;
     }
-    final focusNavbar = NavigationLayout.focusNavbarNotifier.value;
-    if (focusNavbar != null) {
-      focusNavbar();
-      return true;
-    }
+    if (DetailFocusHelpers.focusNavbar()) return true;
     return FocusScope.of(context).previousFocus();
   }
 
@@ -1519,8 +1509,11 @@ class _DetailContentState extends State<_DetailContent> {
   /// filed under, the facts behind it, and what it leads to.
   List<_SectionSpec> _seerrSpecs(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final state = seerrItemTabState(viewModel);
-    final pieces = SeerrDetailPieces.resolve(state, _visibility, l10n);
+    final (:state, :pieces) = DetailSectionCatalog.resolveSeerrSections(
+      viewModel,
+      _visibility,
+      l10n,
+    );
     if (state == null || !pieces.hasAny) return const [];
 
     final titleStyle = _rowTitleStyle(context);
@@ -2429,7 +2422,7 @@ class _DetailContentState extends State<_DetailContent> {
               }
             },
             onSortArrowLeft: () {
-              NavigationLayout.focusNavbarNotifier.value?.call();
+              DetailFocusHelpers.focusNavbar();
             },
             onFilterArrowUp: () {
               final targetNode = _albumPlayButtonNode;
@@ -2788,51 +2781,27 @@ class _DetailContentState extends State<_DetailContent> {
 
   List<Widget> _buildBoxSetContent(BuildContext context, AggregatedItem item) {
     final l10n = AppLocalizations.of(context);
-    int releaseSort(AggregatedItem a, AggregatedItem b) {
-      final aDate =
-          a.premiereDate ??
-          (a.productionYear != null ? DateTime(a.productionYear!) : null);
-      final bDate =
-          b.premiereDate ??
-          (b.productionYear != null ? DateTime(b.productionYear!) : null);
-      if (aDate == null && bDate == null) {
-        return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    final groups = DetailSectionCatalog.resolveCollectionGroups(
+      viewModel,
+      prefs,
+      l10n,
+      respectKidsMode: false,
+      requireBoxSetType: false,
+      mergePerKind: true,
+      sortMovies: DetailSectionCatalog.compareByReleaseDate,
+      sortSeries: DetailSectionCatalog.compareByReleaseDate,
+      sortOther: DetailSectionCatalog.compareByReleaseDate,
+    );
+    List<AggregatedItem> groupItems(String id) {
+      for (final (gid, _, items) in groups) {
+        if (gid == id) return items;
       }
-      if (aDate == null) return 1;
-      if (bDate == null) return -1;
-      final byDate = aDate.compareTo(bDate);
-      if (byDate != 0) return byDate;
-      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      return const [];
     }
 
-    final showMissing = prefs.get(
-      UserPreferences.seerrShowMissingCollectionItems,
-    );
-    final libraryMovies =
-        viewModel.collectionItems.where((i) => i.type == 'Movie').toList()
-          ..sort(releaseSort);
-    final missingMovies = viewModel.missingCollectionItems
-        .where((i) => i.type == 'Movie')
-        .toList();
-    final movies = showMissing
-        ? mergeMissingByReleaseOrder(libraryMovies, missingMovies)
-        : libraryMovies;
-
-    final librarySeries =
-        viewModel.collectionItems.where((i) => i.type == 'Series').toList()
-          ..sort(releaseSort);
-    final missingSeries = viewModel.missingCollectionItems
-        .where((i) => i.type == 'Series')
-        .toList();
-    final series = showMissing
-        ? mergeMissingByReleaseOrder(librarySeries, missingSeries)
-        : librarySeries;
-
-    final other =
-        viewModel.collectionItems
-            .where((i) => i.type != 'Movie' && i.type != 'Series')
-            .toList()
-          ..sort(releaseSort);
+    final movies = groupItems('movies');
+    final series = groupItems('series');
+    final other = groupItems('other');
     final actionButtonsFocusNode = _sectionFocusNode(
       'detailBoxSetActionButtons',
     );

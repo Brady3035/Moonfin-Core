@@ -9,9 +9,7 @@ import '../../../../../l10n/app_localizations.dart';
 import '../../../../../preference/detail_metadata_layout.dart';
 import '../../../../../preference/detail_section_layout.dart';
 import '../../../../../preference/user_preferences.dart';
-import '../../../../../util/date_format_util.dart';
 import '../../../../../util/overview_text.dart';
-import '../../../../../util/playback_time_label.dart';
 import '../../../../widgets/logo_view.dart';
 import '../../../../widgets/navigation_layout.dart';
 import '../../../../widgets/offline_aware_image.dart';
@@ -74,9 +72,7 @@ class NouveauHeroState extends State<NouveauHero> {
 
   bool _overviewFocusable = false;
 
-  bool _isPhonePortrait(Size size) {
-    return size.height > size.width && size.width < 600;
-  }
+  bool _isPhonePortrait(Size size) => detailIsPhonePortraitSize(size);
 
   double _scaleFor(Size size) {
     if (size.width < 700) {
@@ -813,7 +809,6 @@ class NouveauHeroState extends State<NouveauHero> {
     AggregatedItem item,
     double scale,
   ) {
-    final l10n = AppLocalizations.of(context);
     final foreground = AppColorScheme.onSurface;
 
     final style = TextStyle(
@@ -823,108 +818,36 @@ class NouveauHeroState extends State<NouveauHero> {
       height: 1.1,
     );
 
-    final values = <Widget>[];
-
-    void addSeparator() {
-      if (values.isEmpty) {
-        return;
-      }
-
-      values.add(
-        Text(
-          '·',
-          style: style.copyWith(color: foreground.withValues(alpha: 0.40)),
-        ),
-      );
-    }
-
-    void addText(String? value) {
-      if (value == null || value.trim().isEmpty) {
-        return;
-      }
-
-      addSeparator();
-      values.add(Text(value, style: style));
-    }
-
-    final showFullDate = widget.prefs.get(UserPreferences.detailShowFullDate);
-    final locale = Localizations.localeOf(context).toString();
-    final hidden = detailMetadataLayout.hidden(widget.prefs);
     final selectedSource = selectedMediaSourceForItem(
       item,
       widget.selectedMediaSourceId,
     );
-    final runtime = detailRuntimeForItem(
-      item,
-      selectedSource,
+    final tokens = DetailMetadataResolver.resolve(
+      context: context,
+      item: item,
+      prefs: widget.prefs,
+      profile: DetailMetadataProfile.nouveau,
+      selectedMediaSource: selectedSource,
       episodes: widget.viewModel.episodes,
     );
 
-    // Status, upcoming and Seerr have their own badge row on this hero, so
-    // only the items that share this line take part in the ordering.
-    final ordered = detailMetadataLayout.ordered(
-      const [
-        DetailMetadataItem.year,
-        DetailMetadataItem.parentalRating,
-        DetailMetadataItem.runtimeAndSeasons,
-      ],
-      (entry) => entry.id,
-      widget.prefs,
-    );
-
-    for (final entry in ordered) {
-      if (hidden.contains(entry.id)) continue;
-      switch (entry) {
-        case DetailMetadataItem.year:
-          addText(
-            formatDetailReleaseDate(
-              item,
-              showFullDate: showFullDate,
-              locale: locale,
-            ),
-          );
-        case DetailMetadataItem.parentalRating:
-          if (item.officialRating?.trim().isNotEmpty ?? false) {
-            addText(item.officialRating);
-          }
-        case DetailMetadataItem.runtimeAndSeasons:
-          if (item.type == 'Series' && item.childCount != null) {
-            addText(l10n.seasonCount(item.childCount!));
-          }
-
-          if (item.type == 'Season') {
-            final episodeCount = widget.viewModel.episodes.isNotEmpty
-                ? widget.viewModel.episodes.length
-                : (item.childCount ?? 0);
-
-            if (episodeCount > 0) {
-              addText(l10n.episodeCount(episodeCount));
-            }
-          }
-
-          if (item.type == 'Episode') {
-            final season = item.parentIndexNumber;
-            final episode = item.indexNumber;
-
-            if (season != null && episode != null) {
-              addText(l10n.seasonEpisodeLabel(season, episode));
-            }
-          }
-
-          if (runtime != null && item.type != 'Series') {
-            addText(formatRuntimeShort(runtime));
-
-            final end = detailEndsAt(
-              item,
-              runtime,
-              use24Hour: widget.prefs.get(UserPreferences.use24HourClock),
-              episodes: widget.viewModel.episodes,
-            );
-            addText(l10n.endsAt(end));
-          }
-        default:
-          break;
+    final values = <Widget>[];
+    for (final token in tokens) {
+      final text = switch (token) {
+        DetailMetaTextToken(:final text) => text,
+        DetailMetaRuntimeToken(:final label) => label,
+        _ => null,
+      };
+      if (text == null || text.trim().isEmpty) continue;
+      if (values.isNotEmpty) {
+        values.add(
+          Text(
+            '·',
+            style: style.copyWith(color: foreground.withValues(alpha: 0.40)),
+          ),
+        );
       }
+      values.add(Text(text, style: style));
     }
 
     return values;

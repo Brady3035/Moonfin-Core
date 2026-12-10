@@ -24,7 +24,6 @@ import '../../../../util/wheel_scroll_controller.dart';
 import '../../../widgets/baked_gradient.dart';
 import '../../../widgets/bounded_network_image.dart';
 import '../../../widgets/bottom_nav/bottom_navbar.dart';
-import '../../../widgets/navigation_layout.dart';
 import '../../../widgets/offline_aware_image.dart';
 import '../../../widgets/rating_display.dart';
 import '../../../widgets/scroll_edge_arrows.dart';
@@ -336,7 +335,7 @@ class _FrostDetailContentState extends State<FrostDetailContent>
   }
 
   void _toSidebar() {
-    if (!navbarIsTop) NavigationLayout.focusNavbarNotifier.value?.call();
+    if (!navbarIsTop) DetailFocusHelpers.focusNavbar();
   }
 
   /// Moves the Details cards a step, and says whether there was room to.
@@ -357,11 +356,11 @@ class _FrostDetailContentState extends State<FrostDetailContent>
   }
 
   SeerrDetailPieces _pieces(DetailSectionVisibility sections) =>
-      SeerrDetailPieces.resolve(
-        seerrItemTabState(_vm),
+      DetailSectionCatalog.resolveSeerrSections(
+        _vm,
         sections,
         AppLocalizations.of(context),
-      );
+      ).pieces;
 
   /// A phone has no Seerr tab, so its Seerr titles join the related ones.
   List<_Tab> _tabs(

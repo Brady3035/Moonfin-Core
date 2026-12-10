@@ -32,7 +32,6 @@ import '../../../widgets/skeleton/skeleton_shimmer.dart';
 import '../../../widgets/focus/can_claim_initial_focus.dart';
 import '../../../widgets/focus/hub_focus_memory.dart';
 import '../../../widgets/media_card.dart';
-import '../../../widgets/navigation_layout.dart';
 import '../../../widgets/seerr/seerr_item_status.dart';
 import '../../../../util/seerr_credits.dart';
 import '../../../widgets/add_to_playlist_dialog.dart';
@@ -987,7 +986,11 @@ class _MarqueeDetailContentState extends State<MarqueeDetailContent>
         : l10n.marqueeFilmCount(owned.length);
     _nextFilmId = nextFilm?.id;
     final nextFilmVm = nextFilm == null ? null : _itemModels.of(nextFilm);
-    final pieces = SeerrDetailPieces.resolve(seerrState, sections, l10n);
+    final (:pieces, state: _) = DetailSectionCatalog.resolveSeerrSections(
+      _vm,
+      sections,
+      l10n,
+    );
     final tabs = marqueeVisibleTabs(
       marqueeTabsFor(item.type, seerrOnly: _vm.isSeerrOnly),
       _parts(_tabItem, sections, pieces),
@@ -1244,7 +1247,7 @@ class _MarqueeDetailContentState extends State<MarqueeDetailContent>
           _synopsisFocusable ? _synopsisNode.requestFocus() : _toStrip(),
       onLeftEdge: navbarIsTop
           ? null
-          : () => NavigationLayout.focusNavbarNotifier.value?.call(),
+          : DetailFocusHelpers.focusNavbar,
     );
 
     final phone = m.isPhone;

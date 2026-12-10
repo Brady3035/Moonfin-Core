@@ -12,7 +12,6 @@ import '../../../../util/detail_track_highlight.dart';
 import '../../../../util/media_source_summary.dart';
 import '../../../../util/playback_time_label.dart';
 import '../../../widgets/seerr/seerr_item_chips.dart';
-import '../../../widgets/seerr/seerr_item_status.dart';
 import '../../../widgets/seerr/seerr_stats_card.dart';
 import '../../../widgets/seerr/seerr_streaming_row.dart';
 import '../item_detail_screen.dart';
@@ -67,8 +66,12 @@ class MarqueeDetailsTab extends StatelessWidget {
                 s['Name'] as String,
           ]
         : const <String>[];
-    final state = fileOnly ? null : seerrItemTabState(vm);
-    final pieces = SeerrDetailPieces.resolve(state, sections, l10n);
+    final (:state, :pieces) = DetailSectionCatalog.resolveSeerrSections(
+      vm,
+      sections,
+      l10n,
+      enabled: !fileOnly,
+    );
     final reviews = !fileOnly && sections.shows(DetailSection.reviews)
         ? vm.reviews
         : const [];

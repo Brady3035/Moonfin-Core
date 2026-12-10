@@ -5,7 +5,6 @@ import 'package:collection/collection.dart';
 import '../../../widgets/baked_gradient.dart';
 import '../../../widgets/offline_aware_image.dart';
 import '../../../widgets/anime_marker_badge.dart';
-import '../../../widgets/separated_wrap.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -20,12 +19,9 @@ import '../../../mixins/focus_state_mixin.dart';
 import '../../../../data/models/aggregated_item.dart';
 import '../../../../data/viewmodels/item_detail_view_model.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../preference/detail_metadata_layout.dart';
 import '../../../../preference/detail_section_layout.dart';
 import '../../../../preference/user_preferences.dart';
 import '../../../../preference/preference_constants.dart';
-import '../upcoming_episode_badge.dart';
-import '../../../../util/date_format_util.dart';
 import '../../../../util/seerr_credits.dart';
 import '../../../../util/detail_playback_info.dart';
 import '../../../../util/detail_track_highlight.dart';
@@ -74,13 +70,16 @@ import '../item_detail_screen.dart'
         DetailDirectPlayDiagnostics,
         DetailFeaturesRow,
         DetailEpisodeCard,
+        DetailFocusHelpers,
+        DetailMetadataProfile,
+        DetailMetadataResolver,
+        DetailNavbarScrollSync,
         DetailNavigator,
+        DetailSectionCatalog,
         DetailSimilarRow,
         DetailTitleHeader,
         DetailTrackList,
         ExpandableBiography,
-        detailEndsAt,
-        detailRuntimeForItem,
         selectedMediaSourceForItem,
         PersonDates,
         FilmographyRow,
@@ -100,8 +99,6 @@ import '../../../widgets/seerr/seerr_image_urls.dart';
 import '../../../widgets/seerr/seerr_item_chips.dart';
 import '../../../widgets/seerr/seerr_request_dialog.dart';
 import '../../../widgets/seerr/seerr_item_status.dart';
-import '../../../widgets/seerr/seerr_status_pill.dart';
-import '../../../widgets/status_pill.dart';
 import '../../../widgets/seerr/seerr_stats_card.dart';
 import '../../../widgets/seerr/seerr_streaming_row.dart';
 import '../../../widgets/detail_reviews.dart';
@@ -325,7 +322,11 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
 
   /// Built for the card's copy, which is replaced once the full item lands.
   bool _builtForCardCopy = false;
-  bool _showNavbarState = true;
+  final _navbarScrollSync = DetailNavbarScrollSync(
+    threshold: 50.0,
+    hideWhenAtOrAbove: false,
+    allowOnTv: false,
+  );
   bool _audioExpanded = false;
   bool _subtitlesExpanded = false;
   int? _loadedAudioIndex;
@@ -658,15 +659,7 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
       }
     }
 
-    if (PlatformDetection.isTV) return;
-    final scrolledDown = _scrollController.offset > 50.0;
-    if (scrolledDown && _showNavbarState) {
-      _showNavbarState = false;
-      widget.onToggleNavbar?.call(false);
-    } else if (!scrolledDown && !_showNavbarState) {
-      _showNavbarState = true;
-      widget.onToggleNavbar?.call(true);
-    }
+    _navbarScrollSync.update(_scrollController.offset, widget.onToggleNavbar);
   }
 
   void _onViewModelChanged() {
@@ -937,11 +930,12 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
               _otherFirstFocusNode.requestFocus();
               break;
             case 'seerr':
-              final pieces = SeerrDetailPieces.resolve(
-                seerrItemTabState(_vm),
-                _sections,
-                l10n,
-              );
+              final (:pieces, state: _) =
+                  DetailSectionCatalog.resolveSeerrSections(
+                    _vm,
+                    _sections,
+                    l10n,
+                  );
               _seerrTabChain(pieces).firstOrNull?.requestFocus();
               break;
             case 'seerrAppearances':
@@ -1016,8 +1010,8 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
     final sections = _sections;
     final hasCast = sections.shows(DetailSection.cast) && _vm.actors.isNotEmpty;
     final cast = _ModernTab('cast', l10n.castMembers, _castTab);
-    final seerrState = seerrItemTabState(_vm);
-    final seerrPieces = SeerrDetailPieces.resolve(seerrState, sections, l10n);
+    final (state: seerrState, pieces: seerrPieces) =
+        DetailSectionCatalog.resolveSeerrSections(_vm, sections, l10n);
     final seerrTab = seerrState == null || !seerrPieces.hasAny
         ? null
         : _ModernTab(
@@ -1158,48 +1152,52 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
             _ModernTab('appearances', l10n.appearances, (_, _) => _itemGrid(_sortJellyfinItems(_vm.filmography))),
         ];
       case 'BoxSet':
-        final showMissing = widget.prefs.get(
-          UserPreferences.seerrShowMissingCollectionItems,
+        int playlistOrderComparator(
+          AggregatedItem a,
+          AggregatedItem b, {
+          required bool matchSeriesId,
+        }) {
+          final aIndex = _vm.playlistItems.indexWhere(
+            (p) => matchSeriesId ? (p.seriesId == a.id || p.id == a.id) : p.id == a.id,
+          );
+          final bIndex = _vm.playlistItems.indexWhere(
+            (p) => matchSeriesId ? (p.seriesId == b.id || p.id == b.id) : p.id == b.id,
+          );
+          if (aIndex == -1 && bIndex == -1) return 0;
+          if (aIndex == -1) return 1;
+          if (bIndex == -1) return -1;
+          return aIndex.compareTo(bIndex);
+        }
+
+        final groups = DetailSectionCatalog.resolveCollectionGroups(
+          _vm,
+          widget.prefs,
+          l10n,
+          respectKidsMode: false,
+          requireBoxSetType: false,
+          mergePerKind: true,
+          sortMovies: (a, b) =>
+              playlistOrderComparator(a, b, matchSeriesId: false),
+          sortSeries: (a, b) =>
+              playlistOrderComparator(a, b, matchSeriesId: true),
         );
-        final libraryMovies = _vm.collectionItems.where((i) => i.type == 'Movie').toList();
-        libraryMovies.sort((a, b) {
-          final aIndex = _vm.playlistItems.indexWhere((p) => p.id == a.id);
-          final bIndex = _vm.playlistItems.indexWhere((p) => p.id == b.id);
-          if (aIndex == -1 && bIndex == -1) return 0;
-          if (aIndex == -1) return 1;
-          if (bIndex == -1) return -1;
-          return aIndex.compareTo(bIndex);
-        });
-        final missingMovies = _vm.missingCollectionItems.where((i) => i.type == 'Movie').toList();
-        final moviesList = showMissing
-            ? mergeMissingByReleaseOrder(libraryMovies, missingMovies)
-            : libraryMovies;
-
-        final librarySeries = _vm.collectionItems.where((i) => i.type == 'Series').toList();
-        librarySeries.sort((a, b) {
-          final aIndex = _vm.playlistItems.indexWhere((p) => p.seriesId == a.id || p.id == a.id);
-          final bIndex = _vm.playlistItems.indexWhere((p) => p.seriesId == b.id || p.id == b.id);
-          if (aIndex == -1 && bIndex == -1) return 0;
-          if (aIndex == -1) return 1;
-          if (bIndex == -1) return -1;
-          return aIndex.compareTo(bIndex);
-        });
-        final missingSeries = _vm.missingCollectionItems.where((i) => i.type == 'Series').toList();
-        final seriesList = showMissing
-            ? mergeMissingByReleaseOrder(librarySeries, missingSeries)
-            : librarySeries;
-
-        final otherItems = _vm.collectionItems
-            .where((i) => i.type != 'Movie' && i.type != 'Series')
-            .toList();
 
         return [
-          if (moviesList.isNotEmpty)
-            _ModernTab('movies', l10n.movies, (context, item) => _mediaGrid(context, moviesList, firstFocusNode: _moviesFirstFocusNode, onItemLongPress: _showCollectionItemMenu)),
-          if (seriesList.isNotEmpty)
-            _ModernTab('series', l10n.series, (context, item) => _mediaGrid(context, seriesList, firstFocusNode: _seriesFirstFocusNode, onItemLongPress: _showCollectionItemMenu)),
-          if (otherItems.isNotEmpty)
-            _ModernTab('other', l10n.other, (context, item) => _mediaGrid(context, otherItems, firstFocusNode: _otherFirstFocusNode, onItemLongPress: _showCollectionItemMenu)),
+          for (final (id, label, items) in groups)
+            _ModernTab(
+              id,
+              label,
+              (context, item) => _mediaGrid(
+                context,
+                items,
+                firstFocusNode: switch (id) {
+                  'movies' => _moviesFirstFocusNode,
+                  'series' => _seriesFirstFocusNode,
+                  _ => _otherFirstFocusNode,
+                },
+                onItemLongPress: _showCollectionItemMenu,
+              ),
+            ),
           if (hasCast) _ModernTab('cast', l10n.castMembers, _boxSetCastTab),
           if (hasCrew) _ModernTab('crew', l10n.crewSection, _boxSetCrewTab),
           if (hasStudios) studios,
@@ -3989,7 +3987,7 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
                             }
                           },
                           onSortArrowLeft: () {
-                            NavigationLayout.focusNavbarNotifier.value?.call();
+                            DetailFocusHelpers.focusNavbar();
                           },
                           onFilterArrowUp: () =>
                               widget.initialFocusNode?.requestFocus(),
@@ -4089,12 +4087,12 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
           widget.initialFocusNode?.requestFocus();
         },
         onArrowUp: () {
-          NavigationLayout.focusNavbarNotifier.value?.call();
+          DetailFocusHelpers.focusNavbar();
         },
         onArrowLeft: () {
           final navbarPosition = widget.prefs.get(UserPreferences.navbarPosition);
           if (navbarPosition == NavbarPosition.left) {
-            NavigationLayout.focusNavbarNotifier.value?.call();
+            DetailFocusHelpers.focusNavbar();
           }
         },
         onArrowRight: onArrowRight,
@@ -4758,113 +4756,13 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
   }
 
   Widget _metadataRow(BuildContext context, AggregatedItem item, Map<String, dynamic>? selectedMediaSource) {
-    final l10n = AppLocalizations.of(context);
-    final textTheme = Theme.of(context).textTheme;
-    final muted = AppColorScheme.onBackground.withValues(alpha: 0.75);
-    final style = textTheme.bodyMedium?.copyWith(color: muted);
-
-    final prefs = GetIt.instance<UserPreferences>();
-    final showFullDate = prefs.get(UserPreferences.detailShowFullDate);
-    final locale = Localizations.localeOf(context).toString();
-    final hidden = detailMetadataLayout.hidden(prefs);
-    final ordered = detailMetadataLayout.ordered(
-      DetailMetadataItem.values,
-      (entry) => entry.id,
-      prefs,
-    );
-
-    final pieces = <Widget>[];
-    void addText(String? value) {
-      if (value == null || value.isEmpty) return;
-      pieces.add(Text(value, style: style));
-    }
-
-    for (final entry in ordered) {
-      if (hidden.contains(entry.id)) continue;
-      switch (entry) {
-        case DetailMetadataItem.year:
-          addText(
-            formatDetailReleaseDate(
-              item,
-              showFullDate: showFullDate,
-              locale: locale,
-            ),
-          );
-        case DetailMetadataItem.parentalRating:
-          addText(item.officialRating);
-        case DetailMetadataItem.runtimeAndSeasons:
-          if (item.type == 'Series' && item.childCount != null) {
-            addText(l10n.seasonCount(item.childCount!));
-          }
-          if (item.type == 'Season') {
-            final epCount = _vm.episodes.isNotEmpty ? _vm.episodes.length : (item.childCount ?? 0);
-            if (epCount > 0) {
-              addText(l10n.episodeCount(epCount));
-            }
-          }
-          if (item.type == 'Episode') {
-            final s = item.parentIndexNumber;
-            final e = item.indexNumber;
-            if (s != null && e != null) {
-              addText('S$s:E$e');
-            }
-          }
-          final runtime = detailRuntimeForItem(
-            item,
-            selectedMediaSource,
-            episodes: _vm.episodes,
-          );
-          if (runtime != null && item.type != 'Series') {
-            pieces.add(
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.schedule, size: 14, color: muted),
-                  const SizedBox(width: 4),
-                  Text(formatRuntimeShort(runtime), style: style),
-                ],
-              ),
-            );
-            final end = detailEndsAt(
-              item,
-              runtime,
-              use24Hour: prefs.get(UserPreferences.use24HourClock),
-              episodes: _vm.episodes,
-            );
-            addText(l10n.endsAt(end));
-          }
-        case DetailMetadataItem.status:
-          final status = item.status;
-          if (item.type == 'Series' && SeriesStatus.of(status) != null) {
-            pieces.add(SeriesStatusPill(status: status));
-          }
-        case DetailMetadataItem.upcomingEpisodeDate:
-          if (item.type == 'Series' && _vm.upcomingEpisode != null) {
-            pieces.add(
-              UpcomingEpisodeBadge(
-                text: _vm.upcomingEpisode!.format(context),
-              ),
-            );
-          }
-        case DetailMetadataItem.genres:
-          if (item.genres.isNotEmpty) {
-            addText(item.genres.take(3).join(' · '));
-          }
-        case DetailMetadataItem.seerrAvailability:
-          final seerrStatus = seerrItemStatus(_vm);
-          if (seerrStatus != null) {
-            pieces.add(SeerrStatusPills(state: seerrStatus, onlyNoteworthy: true));
-          }
-      }
-    }
-
-    if (pieces.isEmpty) return const SizedBox.shrink();
-
-    return SeparatedWrap(
-      separator: Text('·', style: style),
-      spacing: 8,
-      runSpacing: 6,
-      children: pieces,
+    return DetailMetadataResolver.buildSeparatedRow(
+      context: context,
+      item: item,
+      viewModel: _vm,
+      prefs: GetIt.instance<UserPreferences>(),
+      profile: DetailMetadataProfile.modern,
+      selectedMediaSource: selectedMediaSource,
     );
   }
 

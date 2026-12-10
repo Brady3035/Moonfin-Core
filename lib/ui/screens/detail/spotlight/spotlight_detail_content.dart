@@ -16,12 +16,9 @@ import '../../../../data/services/plugin_sync_service.dart';
 import '../../../../data/services/seerr/seerr_api_models.dart';
 import '../../../../data/viewmodels/item_detail_view_model.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../preference/detail_metadata_layout.dart';
 import '../../../../preference/detail_section_layout.dart';
 import '../../../../preference/preference_constants.dart';
 import '../../../../preference/user_preferences.dart';
-import '../upcoming_episode_badge.dart';
-import '../../../../util/date_format_util.dart';
 import '../../../../util/overview_text.dart';
 import '../../../../util/seerr_credits.dart';
 import '../../../../util/platform_detection.dart';
@@ -33,15 +30,11 @@ import '../../../widgets/baked_gradient.dart';
 import '../../../widgets/focus/can_claim_initial_focus.dart';
 import '../../../widgets/live_tv/incomplete_recording.dart';
 import '../../../widgets/logo_view.dart';
-import '../../../widgets/separated_wrap.dart';
 import '../../../widgets/navigation_layout.dart';
 import '../../../widgets/offline_aware_image.dart';
 import '../../../widgets/quick_return_wrapper.dart';
 import '../../../widgets/rating_display.dart';
 import '../../../widgets/seerr/seerr_image_urls.dart';
-import '../../../widgets/seerr/seerr_item_status.dart';
-import '../../../widgets/seerr/seerr_status_pill.dart';
-import '../../../widgets/status_pill.dart';
 import '../../../widgets/top_toolbar.dart';
 import '../detail_layout_metrics.dart';
 import '../item_detail_screen.dart'
@@ -50,12 +43,13 @@ import '../item_detail_screen.dart'
         DetailBackdrop,
         DetailButtonStyle,
         DetailButtonCapacity,
+        DetailFocusHelpers,
+        DetailMetadataProfile,
+        DetailMetadataResolver,
         DetailNavigator,
         DetailTitleHeader,
         ExpandableBiography,
         PersonDates,
-        detailEndsAt,
-        detailRuntimeForItem,
         selectedMediaSourceForItem,
         technicalDetailsFor;
 import '../play_item_on_screen.dart';
@@ -874,110 +868,13 @@ class _SpotlightDetailContentState extends State<SpotlightDetailContent> {
     AggregatedItem item,
     Map<String, dynamic>? selectedMediaSource,
   ) {
-    final l10n = AppLocalizations.of(context);
-    final textTheme = Theme.of(context).textTheme;
-    final muted = AppColorScheme.onBackground.withValues(alpha: 0.75);
-    final style = textTheme.bodyMedium?.copyWith(color: muted);
-
-    final showFullDate = widget.prefs.get(UserPreferences.detailShowFullDate);
-    final locale = Localizations.localeOf(context).toString();
-    final hidden = detailMetadataLayout.hidden(widget.prefs);
-    final ordered = detailMetadataLayout.ordered(
-      DetailMetadataItem.values,
-      (entry) => entry.id,
-      widget.prefs,
-    );
-
-    final pieces = <Widget>[];
-    void addText(String? value) {
-      if (value == null || value.isEmpty) return;
-      pieces.add(Text(value, style: style));
-    }
-
-    for (final entry in ordered) {
-      if (hidden.contains(entry.id)) continue;
-      switch (entry) {
-        case DetailMetadataItem.year:
-          addText(
-            formatDetailReleaseDate(
-              item,
-              showFullDate: showFullDate,
-              locale: locale,
-            ),
-          );
-        case DetailMetadataItem.parentalRating:
-          addText(item.officialRating);
-        case DetailMetadataItem.runtimeAndSeasons:
-          if (item.type == 'Series' && item.childCount != null) {
-            addText(l10n.seasonCount(item.childCount!));
-          }
-          if (item.type == 'Season') {
-            final epCount = _vm.episodes.isNotEmpty
-                ? _vm.episodes.length
-                : (item.childCount ?? 0);
-            if (epCount > 0) addText(l10n.episodeCount(epCount));
-          }
-          if (item.type == 'Episode') {
-            final s = item.parentIndexNumber;
-            final e = item.indexNumber;
-            if (s != null && e != null) addText('S$s:E$e');
-          }
-          final runtime = detailRuntimeForItem(
-            item,
-            selectedMediaSource,
-            episodes: _vm.episodes,
-          );
-          if (runtime != null && item.type != 'Series') {
-            pieces.add(
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.schedule, size: 14, color: muted),
-                  const SizedBox(width: 4),
-                  Text(spotlightRuntimeLabel(runtime), style: style),
-                ],
-              ),
-            );
-            final end = detailEndsAt(
-              item,
-              runtime,
-              use24Hour: widget.prefs.get(UserPreferences.use24HourClock),
-              episodes: _vm.episodes,
-            );
-            addText(l10n.endsAt(end));
-          }
-        case DetailMetadataItem.status:
-          final status = item.status;
-          if (item.type == 'Series' && SeriesStatus.of(status) != null) {
-            pieces.add(SeriesStatusPill(status: status));
-          }
-        case DetailMetadataItem.upcomingEpisodeDate:
-          if (item.type == 'Series' && _vm.upcomingEpisode != null) {
-            pieces.add(
-              UpcomingEpisodeBadge(
-                text: _vm.upcomingEpisode!.format(context),
-              ),
-            );
-          }
-        case DetailMetadataItem.genres:
-          if (item.genres.isNotEmpty) {
-            addText(item.genres.take(3).join(' · '));
-          }
-        case DetailMetadataItem.seerrAvailability:
-          final seerrStatus = seerrItemStatus(_vm);
-          if (seerrStatus != null) {
-            pieces.add(SeerrStatusPills(state: seerrStatus, onlyNoteworthy: true));
-          }
-      }
-    }
-
-    if (pieces.isEmpty) return const SizedBox.shrink();
-
-    return SeparatedWrap(
-      separator: Text('·', style: style),
-      spacing: 8,
-      runSpacing: 6,
-      children: pieces,
+    return DetailMetadataResolver.buildSeparatedRow(
+      context: context,
+      item: item,
+      viewModel: _vm,
+      prefs: widget.prefs,
+      profile: DetailMetadataProfile.spotlight,
+      selectedMediaSource: selectedMediaSource,
     );
   }
 
@@ -1046,13 +943,13 @@ class _SpotlightDetailContentState extends State<SpotlightDetailContent> {
         text: overview,
         toggleFocusNode: _overviewFocusNode,
         onArrowDown: () => widget.initialFocusNode?.requestFocus(),
-        onArrowUp: () => NavigationLayout.focusNavbarNotifier.value?.call(),
+        onArrowUp: DetailFocusHelpers.focusNavbar,
         onArrowLeft: () {
           final navbarPosition = widget.prefs.get(
             UserPreferences.navbarPosition,
           );
           if (navbarPosition == NavbarPosition.left) {
-            NavigationLayout.focusNavbarNotifier.value?.call();
+            DetailFocusHelpers.focusNavbar();
           }
         },
         onCollapse: widget.onCollapseBiography,

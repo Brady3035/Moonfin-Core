@@ -33,7 +33,6 @@ class DetailMetadataRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final parts = <Widget>[];
     final theme = Theme.of(context);
-    final l10n = AppLocalizations.of(context);
     final prefs = GetIt.instance<UserPreferences>();
 
     final showTech = prefs.effectiveDetailShowTechnicalDetails;
@@ -42,75 +41,33 @@ class DetailMetadataRow extends StatelessWidget {
         : null;
 
     if (!technicalOnly) {
-      final hidden = detailMetadataLayout.hidden(prefs);
-      final ordered = detailMetadataLayout.ordered(
-        DetailMetadataItem.values,
-        (entry) => entry.id,
-        prefs,
-      );
-
-      final runtime = detailRuntimeForItem(
-        item,
-        selectedMediaSource,
+      final tokens = DetailMetadataResolver.resolve(
+        context: context,
+        item: item,
+        prefs: prefs,
+        profile: DetailMetadataProfile.classicRow,
+        selectedMediaSource: selectedMediaSource,
         episodes: episodes,
+        upcomingEpisode: upcomingEpisode,
+        seerrStatus: seerrStatus,
       );
-      final showFullDate = prefs.get(UserPreferences.detailShowFullDate);
-      final locale = Localizations.localeOf(context).toString();
 
-      for (final entry in ordered) {
-        if (hidden.contains(entry.id)) continue;
-        switch (entry) {
-          case DetailMetadataItem.year:
-            final dateText = formatDetailReleaseDate(
-              item,
-              showFullDate: showFullDate,
-              locale: locale,
+      for (final token in tokens) {
+        switch (token) {
+          case DetailMetaTextToken(:final text):
+            parts.add(_text(theme, text));
+          case DetailMetaBadgeToken(:final label):
+            parts.add(_badge(theme, label));
+          case DetailMetaRuntimeToken(:final label):
+            parts.add(_text(theme, label));
+          case DetailMetaStatusToken(:final status):
+            parts.add(SeriesStatusPill(status: status));
+          case DetailMetaUpcomingToken(:final info):
+            parts.add(UpcomingEpisodeBadge(text: info.format(context)));
+          case DetailMetaSeerrToken(:final state, :final onlyNoteworthy):
+            parts.add(
+              SeerrStatusPills(state: state, onlyNoteworthy: onlyNoteworthy),
             );
-            if (dateText != null) {
-              parts.add(_text(theme, dateText));
-            }
-          case DetailMetadataItem.parentalRating:
-            if (item.officialRating != null) {
-              parts.add(_badge(theme, item.officialRating!));
-            }
-          case DetailMetadataItem.runtimeAndSeasons:
-            if (item.type == 'Series') {
-              final count = item.childCount;
-              if (count != null) {
-                parts.add(_text(theme, l10n.seasonCount(count)));
-              }
-            } else if (runtime != null) {
-              final h = runtime.inHours;
-              final m = runtime.inMinutes.remainder(60);
-              parts.add(_text(theme, h > 0 ? '${h}h ${m}m' : '${m}m'));
-              final endsAt = detailEndsAt(
-                item,
-                runtime,
-                use24Hour: prefs.get(UserPreferences.use24HourClock),
-                episodes: episodes,
-              );
-              parts.add(_text(theme, l10n.endsAt(endsAt)));
-            }
-          case DetailMetadataItem.status:
-            if (item.type == 'Series' && SeriesStatus.of(item.status) != null) {
-              parts.add(SeriesStatusPill(status: item.status));
-            }
-          case DetailMetadataItem.upcomingEpisodeDate:
-            if (item.type == 'Series' && upcomingEpisode != null) {
-              parts.add(
-                UpcomingEpisodeBadge(text: upcomingEpisode!.format(context)),
-              );
-            }
-          case DetailMetadataItem.genres:
-            if (item.genres.isNotEmpty) {
-              parts.add(_text(theme, item.genres.take(3).join(' \u2022 ')));
-            }
-          case DetailMetadataItem.seerrAvailability:
-            if (seerrStatus != null) {
-              parts.add(
-                SeerrStatusPills(state: seerrStatus!, onlyNoteworthy: true),
-              );
-            }
         }
       }
     }

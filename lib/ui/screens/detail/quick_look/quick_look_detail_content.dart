@@ -245,10 +245,9 @@ class _QuickLookDetailContentState extends State<QuickLookDetailContent>
     final facts = item.type == 'Series'
         ? null
         : _facts(item, sections, l10n, landscape);
-    final seerrState = seerrItemTabState(_vm);
-    final providers =
-        seerrState != null &&
-            SeerrDetailPieces.resolve(seerrState, sections, l10n).streaming
+    final (state: seerrState, pieces: seerrPieces) =
+        DetailSectionCatalog.resolveSeerrSections(_vm, sections, l10n);
+    final providers = seerrState != null && seerrPieces.streaming
         ? seerrState.streamingProviders
         : null;
 

@@ -109,16 +109,13 @@ class NouveauCollectionSectionState
   ItemDetailViewModel get _vm => widget.viewModel;
 
   List<AggregatedItem> get _collectionItems {
-    final live = _vm.collectionItems;
-    final showMissing = widget.prefs.get(
-      UserPreferences.seerrShowMissingCollectionItems,
-    );
-    final missing = _vm.missingCollectionItems;
-
-    if (live.isNotEmpty || missing.isNotEmpty) {
-      return showMissing
-          ? mergeMissingByReleaseOrder(live, missing)
-          : live;
+    if (_vm.collectionItems.isNotEmpty ||
+        _vm.missingCollectionItems.isNotEmpty) {
+      return DetailSectionCatalog.mergedCollectionItems(
+        _vm,
+        widget.prefs,
+        respectKidsMode: false,
+      );
     }
 
     return _stableCollectionItems;

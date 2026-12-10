@@ -6,6 +6,7 @@ import 'package:server_core/server_core.dart';
 import '../../../../navigation/destinations.dart';
 import '../../../../widgets/offline_aware_image.dart';
 import '../../../../widgets/seerr/seerr_image_urls.dart';
+import '../../detail_layout_metrics.dart';
 import '../shared/nouveau_spacing.dart';
 
 class NouveauPeopleCard extends StatefulWidget {
@@ -108,11 +109,8 @@ class _NouveauPeopleCardState extends State<NouveauPeopleCard> {
     return value;
   }
 
-  bool _isPhonePortrait(BuildContext context) {
-    final size = MediaQuery.sizeOf(context);
-
-    return size.height > size.width && size.width < 600;
-  }
+  bool _isPhonePortrait(BuildContext context) =>
+      detailIsPhonePortrait(context);
 
   void _setHovered(bool hovered) {
     if (!mounted || _hovered == hovered) {

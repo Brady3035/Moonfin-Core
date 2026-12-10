@@ -18,7 +18,6 @@ import '../../../widgets/live_tv/incomplete_recording.dart';
 import '../../../widgets/offline_aware_image.dart';
 import '../../../widgets/rating_display.dart';
 import '../detail_layout_metrics.dart';
-import '../detail_page.dart';
 import '../item_detail_screen.dart';
 import '../modern/modern_detail_content.dart';
 import '../spotlight/spotlight_detail_content.dart';

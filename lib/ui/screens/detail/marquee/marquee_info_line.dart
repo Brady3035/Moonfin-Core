@@ -3,19 +3,15 @@ import 'package:get_it/get_it.dart';
 
 import '../../../../data/models/aggregated_item.dart';
 import '../../../../data/viewmodels/item_detail_view_model.dart';
-import '../../../../l10n/app_localizations.dart';
 import '../../../../preference/detail_metadata_layout.dart';
 import '../../../../preference/seerr_preferences.dart';
 import '../../../../preference/user_preferences.dart';
-import '../../../../util/date_format_util.dart';
-import '../../../../util/playback_time_label.dart';
 import '../../../widgets/seerr/seerr_item_status.dart';
 import '../../../widgets/seerr/seerr_status_pill.dart';
 import '../../../widgets/status_pill.dart';
 import '../item_detail_screen.dart';
 import '../upcoming_episode_badge.dart';
 import 'marquee_layout.dart';
-import 'marquee_music.dart';
 import 'marquee_theme.dart';
 
 /// Whether [entry] draws as a pill rather than as text.
@@ -72,28 +68,53 @@ class MarqueeInfoLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
     final prefs = GetIt.instance<UserPreferences>();
-    final hidden = detailMetadataLayout.hidden(prefs);
-    final ordered = [
-      for (final e in detailMetadataLayout.ordered(
-        DetailMetadataItem.values,
-        (e) => e.id,
-        prefs,
-      ))
-        if (!hidden.contains(e.id)) e,
-    ];
+    final ordered = DetailMetadataResolver.orderedVisible(prefs);
     final groups = marqueeInfoGroups(ordered);
 
-    final textEntries = parts == MarqueeInfoParts.pills
-        ? const <DetailMetadataItem>[]
-        : groups.text;
-    final texts = [
-      for (final e in textEntries) ..._textOf(e, context, l10n, prefs),
-    ];
+    final seerrState =
+        vm.isSeerrOnly && GetIt.instance<SeerrPreferences>().showRequestStatus
+        ? vm.seerr?.state
+        : seerrItemStatus(vm);
+
+    final resolved = DetailMetadataResolver.resolve(
+      context: context,
+      item: item,
+      prefs: prefs,
+      profile: DetailMetadataProfile.marquee,
+      selectedMediaSource: selectedMediaSourceForItem(
+        item,
+        selectedMediaSourceId,
+      ),
+      upcomingEpisode: vm.upcomingEpisode,
+      seerrStatus: seerrState,
+      isSeerrOnly: vm.isSeerrOnly,
+      collectionItems: vm.collectionItems,
+      missingCollectionItems: vm.missingCollectionItems,
+      tracks: vm.tracks,
+      albums: vm.albums,
+    );
+
+    final textSet = groups.text.toSet();
+    final pillSet = groups.pills.toSet();
+    final texts = parts == MarqueeInfoParts.pills
+        ? const <String>[]
+        : [
+            for (final token in resolved)
+              if (textSet.contains(token.source))
+                switch (token) {
+                  DetailMetaTextToken(:final text) => text,
+                  DetailMetaRuntimeToken(:final label) => label,
+                  _ => '',
+                },
+          ].where((t) => t.isNotEmpty).toList();
     final pills = parts == MarqueeInfoParts.text
         ? const <Widget>[]
-        : [for (final e in groups.pills) ?_pillOf(e, context, l10n)];
+        : [
+            for (final token in resolved)
+              if (pillSet.contains(token.source))
+                ?_pillFor(token, context),
+          ];
     if (texts.isEmpty && pills.isEmpty) return const SizedBox.shrink();
     final m = metrics;
     if (parts == MarqueeInfoParts.pills) {
@@ -148,137 +169,24 @@ class MarqueeInfoLine extends StatelessWidget {
     );
   }
 
-  /// A collection's titles, the ones the library lacks included.
-  List<AggregatedItem> get _collection => [
-    ...vm.collectionItems,
-    ...vm.missingCollectionItems,
-  ];
-
-  List<String> _textOf(
-    DetailMetadataItem entry,
-    BuildContext context,
-    AppLocalizations l10n,
-    UserPreferences prefs,
-  ) {
-    switch (entry) {
-      case DetailMetadataItem.year when item.type == 'BoxSet':
-        return [?marqueeYearSpan(_collection)];
-      case DetailMetadataItem.runtimeAndSeasons when item.type == 'BoxSet':
-        // How many films, then their total time, or how many the library
-        // holds when Seerr lists the others.
-        final owned = vm.collectionItems;
-        final missing = vm.missingCollectionItems;
-        if (owned.isEmpty && missing.isEmpty) return const [];
-        final total = owned.fold(
-          Duration.zero,
-          (sum, f) => sum + (f.runtime ?? Duration.zero),
-        );
-        return [
-          l10n.marqueeFilmCount(owned.length + missing.length),
-          if (missing.isNotEmpty)
-            l10n.marqueeInLibrary(owned.length)
-          else if (total > Duration.zero)
-            formatRuntimeShort(total),
-        ];
-      case DetailMetadataItem.year:
-        final date = formatDetailReleaseDate(
-          item,
-          showFullDate: prefs.get(UserPreferences.detailShowFullDate),
-          locale: Localizations.localeOf(context).toString(),
-        );
-        return [?date];
-      case DetailMetadataItem.parentalRating:
-        return [?item.officialRating];
-      case DetailMetadataItem.runtimeAndSeasons:
-        if (item.type == 'Series') {
-          final count = item.childCount;
-          return [if (count != null) l10n.seasonCount(count)];
-        }
-        // Jellyfin gives every book a one second runtime, read as "0m".
-        if (item.type == 'Book') return const [];
-        // Music and playlists count what they hold, then its total time,
-        // with no "Ends at": "13 tracks · 1h 14m".
-        if (item.type == 'MusicAlbum' || item.type == 'Playlist') {
-          final tracks = vm.tracks;
-          if (tracks.isEmpty) return const [];
-          return [
-            item.type == 'Playlist'
-                ? l10n.marqueeItemCount(tracks.length)
-                : l10n.trackCount(tracks.length),
-            ?marqueeTotalLabel(tracks),
-          ];
-        }
-        if (item.type == 'MusicArtist') {
-          return [
-            if (vm.albums.isNotEmpty) l10n.spotlightAlbumsCount(vm.albums.length),
-            if (vm.tracks.isNotEmpty) l10n.trackCount(vm.tracks.length),
-            ?marqueeTotalLabel(vm.tracks),
-          ];
-        }
-        final runtime = detailRuntimeForItem(
-          item,
-          selectedMediaSourceForItem(item, selectedMediaSourceId),
-        );
-        if (runtime == null) return const [];
-        // A title not in the library has no file to finish.
-        if (vm.isSeerrOnly) return [formatRuntimeShort(runtime)];
-        final ends = formatPlaybackEndsAt(
-          context,
-          position: item.playbackPosition ?? Duration.zero,
-          duration: runtime,
-          use24Hour: prefs.get(UserPreferences.use24HourClock),
-        );
-        return [formatRuntimeShort(runtime), if (ends.isNotEmpty) ends];
-      case DetailMetadataItem.genres:
-        return [if (item.genres.isNotEmpty) item.genres.take(3).join(', ')];
-      default:
-        return const [];
-    }
-  }
-
-  Widget? _pillOf(
-    DetailMetadataItem entry,
-    BuildContext context,
-    AppLocalizations l10n,
-  ) {
-    switch (entry) {
-      case DetailMetadataItem.status:
-        final status = item.status;
-        if (item.type != 'Series' || SeriesStatus.of(status) == null) {
-          return null;
-        }
-        return SeriesStatusPill(
+  Widget? _pillFor(DetailMetaToken token, BuildContext context) =>
+      switch (token) {
+        DetailMetaStatusToken(:final status) => SeriesStatusPill(
           status: status,
           fontSize: StatusPill.size * metrics.scale,
-        );
-      // Only the show's own page says how much of it the server has.
-      case DetailMetadataItem.seerrAvailability
-          when item.type == 'Episode' || item.type == 'Season':
-        return null;
-      case DetailMetadataItem.seerrAvailability:
-        // A title not in the library says "Not requested" too.
-        final state =
-            vm.isSeerrOnly &&
-                GetIt.instance<SeerrPreferences>().showRequestStatus
-            ? vm.seerr?.state
-            : seerrItemStatus(vm);
-        if (state == null || state.tmdbId == 0) return null;
-        return SeerrStatusPills(
-          state: state,
-          onlyNoteworthy: !vm.isSeerrOnly,
+        ),
+        DetailMetaSeerrToken(:final state, :final onlyNoteworthy) =>
+          SeerrStatusPills(
+            state: state,
+            onlyNoteworthy: onlyNoteworthy,
+            fontSize: StatusPill.size * metrics.scale,
+          ),
+        DetailMetaUpcomingToken(:final info) => UpcomingEpisodeBadge(
+          text: info.format(context),
           fontSize: StatusPill.size * metrics.scale,
-        );
-      case DetailMetadataItem.upcomingEpisodeDate:
-        final upcoming = vm.upcomingEpisode;
-        if (item.type != 'Series' || upcoming == null) return null;
-        return UpcomingEpisodeBadge(
-          text: upcoming.format(context),
-          fontSize: StatusPill.size * metrics.scale,
-        );
-      default:
-        return null;
-    }
-  }
+        ),
+        _ => null,
+      };
 }
 
 /// "2001–2003" from the titles' years, one year when they agree, null with

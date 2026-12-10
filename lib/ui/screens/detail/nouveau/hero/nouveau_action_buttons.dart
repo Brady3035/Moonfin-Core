@@ -50,11 +50,8 @@ class NouveauAction {
   });
 }
 
-bool _nouveauActionsUsePhoneLayout(BuildContext context) {
-  final size = MediaQuery.sizeOf(context);
-
-  return size.height > size.width && size.width < 600;
-}
+bool _nouveauActionsUsePhoneLayout(BuildContext context) =>
+    detailIsPhonePortrait(context);
 
 double _nouveauActionScale(BuildContext context) {
   final width = MediaQuery.sizeOf(context).width;

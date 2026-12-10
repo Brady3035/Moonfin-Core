@@ -26,7 +26,10 @@ import '../../../../widgets/seerr/seerr_item_status.dart';
 import '../../../../widgets/seerr/seerr_stats_card.dart';
 import '../../../../widgets/seerr/seerr_streaming_row.dart';
 import '../../item_detail_screen.dart'
-    show DetailDirectPlayDiagnostics, selectedMediaSourceForItem;
+    show
+        DetailDirectPlayDiagnostics,
+        DetailSectionCatalog,
+        selectedMediaSourceForItem;
 import '../shared/nouveau_spacing.dart';
 
 class NouveauDetailsSection extends StatefulWidget {
@@ -116,11 +119,11 @@ class NouveauDetailsSectionState extends State<NouveauDetailsSection> {
       return SeerrDetailPieces.none;
     }
 
-    return SeerrDetailPieces.resolve(
-      _seerrState,
+    return DetailSectionCatalog.resolveSeerrSections(
+      _vm,
       widget.visibility,
       AppLocalizations.of(context),
-    );
+    ).pieces;
   }
 
   bool get _hasSeerrChips => _seerrPieces.chips;

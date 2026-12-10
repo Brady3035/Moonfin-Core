@@ -20,7 +20,22 @@ import '../../../util/platform_detection.dart';
 import '../../widgets/top_toolbar.dart';
 import 'nouveau/shared/nouveau_spacing.dart';
 
-const double _kCompactBreakpoint = 600.0;
+const double kDetailCompactBreakpoint = 600.0;
+
+/// Whether [size] is in a portrait aspect ratio.
+bool detailIsPortraitSize(Size size) => size.height > size.width;
+
+/// Whether the current viewport is in a portrait aspect ratio.
+bool detailUsePortraitLayout(BuildContext context) =>
+    detailIsPortraitSize(MediaQuery.sizeOf(context));
+
+/// Whether [size] is a compact portrait viewport (phone portrait).
+bool detailIsPhonePortraitSize(Size size) =>
+    detailIsPortraitSize(size) && size.width < kDetailCompactBreakpoint;
+
+/// Whether the current viewport is a compact portrait viewport (phone portrait).
+bool detailIsPhonePortrait(BuildContext context) =>
+    detailIsPhonePortraitSize(MediaQuery.sizeOf(context));
 
 UserPreferences? _resolvePrefs(UserPreferences? prefs) =>
     prefs ??
@@ -42,7 +57,7 @@ bool _navbarIsTop({UserPreferences? prefs}) =>
 bool detailIsCompact(BuildContext context) =>
     !PlatformDetection.isTV &&
     (PlatformDetection.useMobileUi ||
-        MediaQuery.sizeOf(context).width < _kCompactBreakpoint);
+        MediaQuery.sizeOf(context).width < kDetailCompactBreakpoint);
 
 /// Whether the Classic style draws its two column header. A phone held
 /// sideways gets the desktop header once it's wide enough to fit one.
@@ -174,7 +189,7 @@ double nouveauHeroTop(BuildContext context, {UserPreferences? prefs}) {
 /// so the backdrop fills everything above it. A tablet gives it more room than
 /// a phone.
 double nouveauHeroMinHeight(Size size) {
-  final isPhonePortrait = size.height > size.width && size.width < 600;
+  final isPhonePortrait = detailIsPhonePortraitSize(size);
   return isPhonePortrait
       ? (size.height * 0.60).clamp(500.0, 610.0)
       : (size.height * 0.74).clamp(560.0, 720.0);

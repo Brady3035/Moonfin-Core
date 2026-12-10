@@ -26,7 +26,7 @@ import '../../../widgets/seerr/seerr_streaming_row.dart';
 import '../../../widgets/seerr/seerr_tags_dialog.dart' show SeerrTagsContent;
 import '../collection_sort_dialog.dart';
 import '../item_detail_screen.dart'
-    show DetailTrackList, selectedMediaSourceForItem;
+    show DetailSectionCatalog, DetailTrackList, selectedMediaSourceForItem;
 import '../modern/modern_detail_content.dart'
     show
         extraCategoriesOrder,
@@ -248,11 +248,9 @@ class _SpotlightCardsBuilder {
   late final SeerrMediaDetailState? _seerrState = seerrItemTabState(vm);
 
   /// The Seerr parts that have data and that the viewer left on.
-  late final SeerrDetailPieces _seerrPieces = SeerrDetailPieces.resolve(
-    _seerrState,
-    _visibility,
-    l10n,
-  );
+  late final SeerrDetailPieces _seerrPieces = DetailSectionCatalog
+      .resolveSeerrSections(vm, _visibility, l10n)
+      .pieces;
 
   /// Which cards this item gets and in what order, each still unbuilt so a
   /// caller after one card doesn't pay for the rest.
@@ -1160,21 +1158,30 @@ class _SpotlightCardsBuilder {
   }
 
   SpotlightCardSpec? _boxSetItemsCard() {
-    final libraryItems = vm.collectionItems;
-    final showMissing = prefs.get(
-      UserPreferences.seerrShowMissingCollectionItems,
-    );
     // Slotted in by release date, the same way the parent-collection card
     // orders its own missing titles.
-    final items = showMissing
-        ? mergeMissingByReleaseOrder(libraryItems, vm.missingCollectionItems)
-        : libraryItems;
+    final items = DetailSectionCatalog.mergedCollectionItems(
+      vm,
+      prefs,
+      respectKidsMode: false,
+    );
     if (items.isEmpty) return null;
-    final movies = items.where((i) => i.type == 'Movie').toList();
-    final series = items.where((i) => i.type == 'Series').toList();
-    final rest = items
-        .where((i) => i.type != 'Movie' && i.type != 'Series')
-        .toList();
+    final groups = DetailSectionCatalog.resolveCollectionGroups(
+      vm,
+      prefs,
+      l10n,
+      respectKidsMode: false,
+      requireBoxSetType: false,
+      otherLabel: l10n.spotlightMoviesAndShows,
+    );
+    final movies = [
+      for (final (id, _, list) in groups)
+        if (id == 'movies') ...list,
+    ];
+    final series = [
+      for (final (id, _, list) in groups)
+        if (id == 'series') ...list,
+    ];
     final subtitle = [
       if (movies.isNotEmpty) l10n.spotlightMoviesCount(movies.length),
       if (series.isNotEmpty) l10n.spotlightShowsCount(series.length),
@@ -1195,9 +1202,7 @@ class _SpotlightCardsBuilder {
           _firstItemLandscape(items),
       icon: Icons.collections_bookmark_outlined,
       sections: [
-        if (movies.isNotEmpty) _mediaSection(l10n.movies, movies),
-        if (series.isNotEmpty) _mediaSection(l10n.series, series),
-        if (rest.isNotEmpty) _mediaSection(l10n.spotlightMoviesAndShows, rest),
+        for (final (_, label, list) in groups) _mediaSection(label, list),
       ],
     );
   }

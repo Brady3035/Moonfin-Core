@@ -685,11 +685,7 @@ class _DetailActionButtonState extends State<_DetailActionButton>
         NavbarPosition.left) {
       return false;
     }
-    final focusNavbar = NavigationLayout.focusNavbarNotifier.value;
-    if (focusNavbar != null) {
-      focusNavbar();
-      return true;
-    }
+    if (DetailFocusHelpers.focusNavbar()) return true;
     return FocusScope.of(context).previousFocus();
   }
 

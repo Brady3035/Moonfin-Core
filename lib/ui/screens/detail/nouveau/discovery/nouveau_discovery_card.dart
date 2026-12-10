@@ -9,6 +9,7 @@ import '../../../../../preference/user_preferences.dart';
 import '../../../../../util/item_watch_state.dart';
 import '../../../../navigation/destinations.dart';
 import '../../../../widgets/seerr/seerr_image_urls.dart';
+import '../../detail_layout_metrics.dart';
 import '../shared/nouveau_poster_card.dart';
 import '../../../../../preference/seerr_preferences.dart';
 
@@ -45,11 +46,8 @@ class NouveauDiscoveryCard extends StatelessWidget {
     context.push(Destinations.item(item.id, serverId: item.serverId));
   }
 
-  bool _isPhonePortrait(BuildContext context) {
-    final size = MediaQuery.sizeOf(context);
-
-    return size.height > size.width && size.width < 600;
-  }
+  bool _isPhonePortrait(BuildContext context) =>
+      detailIsPhonePortrait(context);
 
   bool get _isSeerr => item.serverId == 'seerr';
 

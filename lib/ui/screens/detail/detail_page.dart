@@ -19,7 +19,6 @@ import '../../widgets/focus/context_action.dart';
 import '../../widgets/focus/context_menu_sheet.dart';
 import '../../widgets/horizontal_scroll_section.dart';
 import '../../widgets/media_card.dart';
-import '../../widgets/navigation_layout.dart';
 import '../../widgets/seerr/seerr_image_urls.dart';
 import '../../widgets/seerr/seerr_item_chips.dart';
 import '../../widgets/seerr/seerr_item_status.dart';
@@ -31,43 +30,7 @@ import 'item_detail_screen.dart';
 import 'minimalist/widgets/minimalist_episodes_section.dart';
 import 'stage/stage_track_chips.dart';
 
-/// A collection's own titles split into its movies, shows and the rest, with
-/// the ones the library lacks slotted in when Seerr may show them. Kids Mode
-/// keeps to the library, since Seerr's titles have had no rating check.
-/// Anything that isn't a collection has none.
-List<(String, String, List<AggregatedItem>)> collectionGroups(
-  ItemDetailViewModel vm,
-  UserPreferences prefs,
-  AppLocalizations l10n,
-) {
-  if (vm.item?.type != 'BoxSet') return const [];
-  final showMissing =
-      prefs.get(UserPreferences.seerrShowMissingCollectionItems) &&
-      !prefs.get(UserPreferences.kidsModeEnabled);
-  final items = showMissing
-      ? mergeMissingByReleaseOrder(vm.collectionItems, vm.missingCollectionItems)
-      : vm.collectionItems;
-  final movies = items.where((i) => i.type == 'Movie').toList();
-  final series = items.where((i) => i.type == 'Series').toList();
-  final other = items
-      .where((i) => i.type != 'Movie' && i.type != 'Series')
-      .toList();
-  return [
-    if (movies.isNotEmpty) ('movies', l10n.movies, movies),
-    if (series.isNotEmpty) ('series', l10n.series, series),
-    if (other.isNotEmpty) ('other', l10n.other, other),
-  ];
-}
-
-/// What a collection's titles go by: its one kind when it holds only movies
-/// or only shows, and Items otherwise.
-String collectionLabel(
-  List<(String, String, List<AggregatedItem>)> groups,
-  AppLocalizations l10n,
-) => switch (groups) {
-  [('movies' || 'series', final title, _)] => title,
-  _ => l10n.items,
-};
+export 'item_detail_screen.dart' show collectionGroups, collectionLabel;
 
 /// One part of a detail page and the node D-pad focus enters it by, or none
 /// when nothing in it takes focus.
@@ -105,7 +68,11 @@ mixin DetailPage<T extends StatefulWidget> on State<T> {
 
   final pageScroll = WheelScrollController();
   final _nodes = <String, FocusNode>{};
-  bool _navbarShown = true;
+  final _navbarScrollSync = DetailNavbarScrollSync(
+    threshold: 24,
+    hideWhenAtOrAbove: true,
+    allowOnTv: true,
+  );
 
   /// Marks the button row, so focus can tell when it is inside it.
   final actionsKey = GlobalKey<DetailActionBarState>();
@@ -136,23 +103,14 @@ mixin DetailPage<T extends StatefulWidget> on State<T> {
   // The card each row was last left from, by the row's entry node, so coming
   // back lands where the row is still scrolled to. A row scrolled far enough
   // no longer builds its first card.
-  final _rowLeftFrom = <FocusNode, FocusNode>{};
+  final _rowFocusMemory = DetailRowFocusMemory();
 
   /// Where focus goes on entering the section that [node] stands for: the
   /// card its row was left from while that's still built, else [node].
-  FocusNode entryFor(FocusNode node) {
-    final card = _rowLeftFrom[node];
-    if (card == null) return node;
-    if (card.context?.mounted == true) return card;
-    _rowLeftFrom.remove(node);
-    return node;
-  }
+  FocusNode entryFor(FocusNode node) => _rowFocusMemory.resolve(node);
 
   /// Remembers the focused card, so coming back into [node]'s row lands on it.
-  void rememberRowCard(FocusNode node) {
-    final card = FocusManager.instance.primaryFocus;
-    if (card != null) _rowLeftFrom[node] = card;
-  }
+  void rememberRowCard(FocusNode node) => _rowFocusMemory.remember(node);
 
   @override
   void initState() {
@@ -192,10 +150,7 @@ mixin DetailPage<T extends StatefulWidget> on State<T> {
       pagePrefs.get(UserPreferences.navbarPosition) == NavbarPosition.top;
 
   void _onScroll() {
-    final shown = pageScroll.offset < 24;
-    if (shown == _navbarShown) return;
-    _navbarShown = shown;
-    pageNavbarToggle?.call(shown);
+    _navbarScrollSync.update(pageScroll.offset, pageNavbarToggle);
   }
 
   void _trackActionFocus() {
@@ -216,8 +171,7 @@ mixin DetailPage<T extends StatefulWidget> on State<T> {
   }
 
   void toNavbar() {
-    if (pageScroll.hasClients) pageScroll.jumpTo(0);
-    NavigationLayout.focusNavbarNotifier.value?.call();
+    DetailFocusHelpers.focusNavbar(scrollController: pageScroll);
   }
 
   /// The audio, subtitle and version pickers.
@@ -649,8 +603,11 @@ mixin DetailPage<T extends StatefulWidget> on State<T> {
     DetailSectionVisibility sections,
     AppLocalizations l10n,
   ) {
-    final state = seerrItemTabState(pageViewModel);
-    final pieces = SeerrDetailPieces.resolve(state, sections, l10n);
+    final (:state, :pieces) = DetailSectionCatalog.resolveSeerrSections(
+      pageViewModel,
+      sections,
+      l10n,
+    );
     if (state == null || !pieces.hasAny) return const [];
     final label = GetIt.instance<SeerrPreferences>().labelOrDefault(l10n.seerr);
 

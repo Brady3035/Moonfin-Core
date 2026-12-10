@@ -170,6 +170,39 @@ class _MarqueeDetailContentState extends State<MarqueeDetailContent>
     return actions;
   }
 
+  /// The episode whose phone sheet is open.
+  String? _sheetId;
+
+  /// Stops the actions of items the page no longer shows, holds, waits to
+  /// play or has open in a sheet, so moving along a row doesn't leave a
+  /// controller running per card. One still starting playback stays.
+  void _pruneItemActions() {
+    final keep = {
+      _shownId,
+      _heldId,
+      _targetId,
+      _pickedId,
+      _bookId,
+      _posterId,
+      _nextFilmId,
+      _offstageId,
+      _playWhenShown,
+      _playWhenReady,
+      _menuWhenShown,
+      _sheetId,
+    };
+    _itemActions.removeWhere((id, held) {
+      if (keep.contains(id) || held.$2.isLaunching) return false;
+      held.$2.dispose();
+      return true;
+    });
+    _retiredActions.removeWhere((actions) {
+      if (actions.isLaunching) return false;
+      actions.dispose();
+      return true;
+    });
+  }
+
   void _pickSource(String id, ItemDetailViewModel vm, String? source) {
     setState(() => _sourceIds[id] = source);
     unawaited(vm.load(mediaSourceId: source));
@@ -702,6 +735,7 @@ class _MarqueeDetailContentState extends State<MarqueeDetailContent>
     final vm = _itemModels.retried(episode);
     final sections = DetailSectionVisibility.of(widget.prefs);
     final l10n = AppLocalizations.of(context);
+    _sheetId = episode.id;
     unawaited(
       showMarqueeSheet(
         context,
@@ -730,7 +764,7 @@ class _MarqueeDetailContentState extends State<MarqueeDetailContent>
             sourceId: _sourceIds[item.id],
           )?.child,
         ),
-      ),
+      ).whenComplete(() => _sheetId = null),
     );
   }
 
@@ -1245,6 +1279,11 @@ class _MarqueeDetailContentState extends State<MarqueeDetailContent>
     );
 
     if (phone) _playListedEpisodeWhenReady();
+    if (_itemActions.isNotEmpty || _retiredActions.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _pruneItemActions();
+      });
+    }
     final bottom = bottomNavContentPadding(context, 48);
     final Widget page;
     if (phone) {

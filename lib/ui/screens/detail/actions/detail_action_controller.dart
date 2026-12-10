@@ -166,6 +166,9 @@ abstract class _DetailActionCore extends ChangeNotifier {
       viewModel.selectedSubtitleIndex = value;
 
   bool _playLaunchInFlight = false;
+
+  /// Whether a play or shuffle is starting, so the controller must stay.
+  bool get isLaunching => _playLaunchInFlight;
   Timer? _indexPrefetchTimer;
   String? _indexPrefetchKey;
 

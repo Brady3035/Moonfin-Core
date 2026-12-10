@@ -2290,7 +2290,11 @@ class _DetailContentState extends State<_DetailContent> {
             randomSeed: _playlistRandomSeed,
           )
         : viewModel.tracks;
-    _displayedPlaylistTracks = isPlaylist ? displayedTracks : null;
+    // Not while the tracks are still loading: an empty list would leave the
+    // launcher nothing to play instead of fetching them.
+    _displayedPlaylistTracks = isPlaylist && viewModel.tracks.isNotEmpty
+        ? displayedTracks
+        : null;
 
     final canDownloadAll =
         userCanDownload() &&

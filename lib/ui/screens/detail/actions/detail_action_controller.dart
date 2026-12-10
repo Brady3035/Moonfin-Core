@@ -78,7 +78,7 @@ class DetailActionController extends _DetailActionCore
   }
 
   void _onAttachedViewModelChanged() {
-    if (!host.mounted) return;
+    if (!_alive) return;
     // The item arriving for the first time is what a row's start is: look
     // everything up, but keep the tracks the view model picked.
     final itemId = host.itemId;
@@ -103,7 +103,7 @@ class DetailActionController extends _DetailActionCore
 
     _autoPlayTriggered = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!host.mounted) return;
+      if (!_alive) return;
       final context = host.context;
 
       // Consume autoPlay from the current detail route so back navigation
@@ -143,6 +143,9 @@ abstract class _DetailActionCore extends ChangeNotifier {
   // view model, Marquee's next pick), so lookups still in flight may finish
   // after dispose. They only end in a notify, which is dropped then.
   bool _disposed = false;
+
+  /// Whether work that comes back after an await should still go on.
+  bool get _alive => !_disposed && host.mounted;
 
   @override
   void notifyListeners() {
@@ -211,7 +214,7 @@ abstract class _DetailActionCore extends ChangeNotifier {
       itemDownloaded = available;
     }
 
-    if (host.mounted &&
+    if (_alive &&
         (available != _availableOffline ||
             itemDownloaded != _itemDownloaded)) {
       _availableOffline = available;
@@ -265,7 +268,7 @@ abstract class _DetailActionCore extends ChangeNotifier {
       owners.lookup(itemIds: [item.id]).catchError((_) {}).then((_) {
         if (_ownersLookupPendingFor != item.id) return;
         _ownersLookupPendingFor = null;
-        if (!host.mounted) return;
+        if (!_alive) return;
         if (_ownersChangedDuringLookup) {
           _ownersChangedDuringLookup = false;
           _rereadOwnersIfUnknown();
@@ -296,7 +299,7 @@ abstract class _DetailActionCore extends ChangeNotifier {
   }
 
   void _onOwnersChanged() {
-    if (!host.mounted) return;
+    if (!_alive) return;
     // Owners dropped (a recording changed) or support arrived late: read them
     // again. A failed lookup doesn't notify, so this can't loop.
     _rereadOwnersIfUnknown();

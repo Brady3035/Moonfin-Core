@@ -235,20 +235,12 @@ class NouveauHeroState extends State<NouveauHero> {
 
     final foreground = AppColorScheme.onSurface;
 
-    final isEpisode = item.type == 'Episode';
     final isSeason = item.type == 'Season';
 
-    final shouldUseSeriesLogo = isEpisode || isSeason;
-
-    final logoTag =
-        item.logoImageTag ??
-        (shouldUseSeriesLogo ? item.seriesLogoImageTag : null);
-
-    final logoId = logoTag == null
-        ? null
-        : item.logoImageTag != null
-        ? item.id
-        : item.seriesId;
+    final resolvedLogo = DetailTitleHeader.resolveLogo(
+      item,
+      showLogo: widget.visibility.shows(DetailSection.logo),
+    );
 
     final series = item.type == 'BookSeries' ? item : null;
     item = viewModel.seriesFeaturedBook ?? item;
@@ -363,16 +355,10 @@ class NouveauHeroState extends State<NouveauHero> {
       letterSpacing: -0.10,
     );
 
-    final logoUrl =
-        widget.visibility.shows(DetailSection.logo) &&
-            logoTag != null &&
-            logoId != null
-        ? viewModel.imageApi.getLogoImageUrl(
-            logoId,
-            maxWidth: logoMaxWidth.round(),
-            tag: logoTag,
-          )
-        : null;
+    final logoUrl = resolvedLogo?.imageUrl(
+      viewModel.imageApi,
+      maxWidth: logoMaxWidth.round(),
+    );
 
     final titleItem = series ?? item;
     final branding = _NouveauBranding(

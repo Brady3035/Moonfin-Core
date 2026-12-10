@@ -162,6 +162,7 @@ import '../../../util/subtitle_track_logic.dart';
 import '../../../util/audio_track_logic.dart';
 import '../../../util/artwork_request_size.dart';
 import '../../../util/platform_detection.dart';
+import '../../../util/direct_play_reasons_formatter.dart';
 import '../../../util/original_title.dart';
 import '../../../util/signed_in_server_features.dart';
 import '../../../util/wheel_scroll_controller.dart';
@@ -200,11 +201,15 @@ part 'sections/detail_seasons_row.dart';
 part 'sections/detail_section_header.dart';
 part 'sections/detail_seerr_actions.dart';
 part 'sections/detail_similar_row.dart';
+part 'shared/detail_backdrop.dart';
+part 'shared/detail_direct_play_diagnostics.dart';
 part 'shared/detail_focus_helpers.dart';
 part 'shared/detail_media_helpers.dart';
 part 'shared/detail_metadata_row.dart';
+part 'shared/detail_navigator.dart';
 part 'shared/detail_overview.dart';
 part 'shared/detail_poster_image.dart';
+part 'shared/detail_title_header.dart';
 
 const _textShadows = [Shadow(blurRadius: 4, color: Colors.black54)];
 
@@ -1185,21 +1190,6 @@ Widget classicDetailContentForTesting({
   onSelectedMediaSourceChanged: (_) {},
   initialFocusNode: initialFocusNode,
 );
-
-/// Silo's requests have no people, so there the person's name is searched
-/// instead.
-void _openRequestsForPerson(BuildContext context, AggregatedItem item) {
-  final client =
-      GetIt.instance<MediaServerClientFactory>().getClientIfExists(
-        item.serverId,
-      ) ??
-      GetIt.instance<MediaServerClient>();
-  context.push(
-    client.serverType == ServerType.silo
-        ? Destinations.searchRequestsWith(item.name)
-        : Destinations.seerrPerson(item.tmdbId!),
-  );
-}
 
 class _DolbyVisionPlayDecision {
   final bool forceTranscode;

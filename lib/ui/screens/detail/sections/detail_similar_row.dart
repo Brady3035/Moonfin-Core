@@ -95,36 +95,7 @@ class DetailSimilarRow extends StatelessWidget {
             onLongPress: isSeerrItem || onItemLongPress == null
                 ? null
                 : () => onItemLongPress!(item),
-            onTap: () {
-              if (item.serverId == 'seerr') {
-                final mediaType =
-                    item.seerrMediaType ??
-                    (item.type == 'Series' ? 'tv' : 'movie');
-                final tmdbId = item.tmdbId;
-                final targetId = (tmdbId != null && tmdbId.isNotEmpty)
-                    ? tmdbId
-                    : item.id.replaceAll(
-                        RegExp(r'^tmdb:(?:movie:|tv:)?'),
-                        '',
-                      );
-                context.push(
-                  Destinations.seerrMedia(
-                    targetId,
-                    mediaType: mediaType,
-                    title: item.name,
-                  ),
-                );
-              } else {
-                context.push(
-                  Destinations.itemOrPhoto(
-                    item.id,
-                    serverId: item.serverId,
-                    type: item.type,
-                    channelId: item.channelId,
-                  ),
-                );
-              }
-            },
+            onTap: () => DetailNavigator.openItemOrPhoto(context, item),
           );
         },
       ),

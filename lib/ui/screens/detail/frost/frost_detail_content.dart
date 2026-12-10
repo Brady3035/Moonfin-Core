@@ -5,7 +5,6 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get_it/get_it.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:moonfin_design/moonfin_design.dart';
 
@@ -22,7 +21,6 @@ import '../../../../util/overview_text.dart';
 import '../../../../util/platform_detection.dart';
 import '../../../../util/playback_time_label.dart';
 import '../../../../util/wheel_scroll_controller.dart';
-import '../../../navigation/destinations.dart';
 import '../../../widgets/baked_gradient.dart';
 import '../../../widgets/bounded_network_image.dart';
 import '../../../widgets/bottom_nav/bottom_navbar.dart';
@@ -547,12 +545,11 @@ class _FrostDetailContentState extends State<FrostDetailContent>
             _ => null,
           },
           seerrStatus: item.seerrStatus ?? SeerrMediaStatus.unknown,
-          open: () => context.push(
-            Destinations.seerrMedia(
-              item.id,
-              mediaType: item.seerrMediaType,
-              title: item.name,
-            ),
+          open: () => DetailNavigator.openSeerrMedia(
+            context,
+            item.id,
+            mediaType: item.seerrMediaType ?? 'movie',
+            title: item.name,
           ),
         )
       : _libraryPoster(item);
@@ -567,8 +564,7 @@ class _FrostDetailContentState extends State<FrostDetailContent>
             tag: item.primaryImageTag,
           ),
     seerrStatus: null,
-    open: () =>
-        context.push(Destinations.item(item.id, serverId: item.serverId)),
+    open: () => DetailNavigator.openItem(context, item),
   );
 
   /// A collection's own titles in one run, its movies first. The ones only
@@ -596,11 +592,10 @@ class _FrostDetailContentState extends State<FrostDetailContent>
               ? null
               : '$seerrPosterBase${item.posterPath}',
           seerrStatus: item.mediaInfo?.status ?? SeerrMediaStatus.unknown,
-          open: () => context.push(
-            Destinations.seerrMedia(
-              item.id.toString(),
-              mediaType: item.mediaType ?? 'movie',
-            ),
+          open: () => DetailNavigator.openSeerrMedia(
+            context,
+            item.id.toString(),
+            mediaType: item.mediaType ?? 'movie',
           ),
         ),
     ];
@@ -750,10 +745,11 @@ class _FrostDetailContentState extends State<FrostDetailContent>
     final id = person['Id']?.toString();
     if (id == null) return;
     final serverId = _vm.item?.serverId;
-    context.push(
-      serverId == 'seerr'
-          ? Destinations.seerrPerson(id)
-          : Destinations.item(id, serverId: serverId),
+    DetailNavigator.openPerson(
+      context,
+      id,
+      isSeerrOnly: serverId == 'seerr',
+      serverId: serverId,
     );
   }
 
@@ -762,7 +758,7 @@ class _FrostDetailContentState extends State<FrostDetailContent>
       playItemOnScreen(context);
       return;
     }
-    context.push(Destinations.item(episode.id, serverId: episode.serverId));
+    DetailNavigator.openItem(context, episode);
   }
 
   void _requestSeason(AggregatedItem season) {
@@ -2367,8 +2363,7 @@ class _FrostDetailContentState extends State<FrostDetailContent>
     return _FrostFocus(
       focusNode: node,
       onFocusChange: (focused) => _remember(_Tab.extras, node, focused),
-      onSelect: () =>
-          context.push(Destinations.item(extra.id, serverId: extra.serverId)),
+      onSelect: () => DetailNavigator.openItem(context, extra),
       onLeft: keys.left,
       onRight: keys.right,
       onUp: keys.up,

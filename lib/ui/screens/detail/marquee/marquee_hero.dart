@@ -241,20 +241,17 @@ class MarqueeHero extends StatelessWidget {
   /// An episode or a season shows its show's logo and name.
   bool get _partOfShow => item.type == 'Episode' || item.type == 'Season';
 
-  String? get _logoTag => sections.shows(DetailSection.logo)
-      ? item.logoImageTag ?? (_partOfShow ? item.seriesLogoImageTag : null)
-      : null;
-
-  String? get _logoId => item.logoImageTag != null
-      ? item.id
-      : (_partOfShow ? item.seriesId : null);
+  DetailResolvedLogo? get _resolvedLogo => DetailTitleHeader.resolveLogo(
+    item,
+    showLogo: sections.shows(DetailSection.logo),
+  );
 
   /// A title not in the library has its pills beside the strip.
   MarqueeInfoParts get _infoParts => vm.isSeerrOnly || pillsElsewhere
       ? MarqueeInfoParts.text
       : MarqueeInfoParts.all;
 
-  bool get _hasLogo => _logoTag != null && (_logoId?.isNotEmpty ?? false);
+  bool get _hasLogo => _resolvedLogo != null;
 
   /// The line under the logo: an episode's number and name, a season's
   /// name, else the tagline.
@@ -275,13 +272,10 @@ class MarqueeHero extends StatelessWidget {
   Widget _mark(Size size, {bool hug = false}) {
     final m = metrics;
     final align = m.isPhone ? Alignment.bottomCenter : Alignment.bottomLeft;
-    final child = _hasLogo
+    final logo = _resolvedLogo;
+    final child = logo != null
         ? LogoView(
-            imageUrl: vm.imageApi.getLogoImageUrl(
-              _logoId!,
-              maxWidth: 700,
-              tag: _logoTag,
-            ),
+            imageUrl: logo.imageUrl(vm.imageApi, maxWidth: 700),
             maxWidth: size.width,
             maxHeight: size.height,
           )

@@ -83,9 +83,7 @@ class DetailFeaturesRow extends StatelessWidget {
             onLongPress: onItemLongPress != null
                 ? () => onItemLongPress!(item)
                 : null,
-            onTap: () => context.push(
-              Destinations.item(item.id, serverId: item.serverId),
-            ),
+            onTap: () => DetailNavigator.openItem(context, item),
           );
         },
       ),

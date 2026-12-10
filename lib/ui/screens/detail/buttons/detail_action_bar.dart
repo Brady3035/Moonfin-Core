@@ -1475,7 +1475,7 @@ class DetailActionBarState extends State<DetailActionBar>
           iconBuilder: (size, color) => SeerrIcon(size: size, color: color),
           focusNode: _primaryFocusNode(2),
           onPressed: () {
-            _openRequestsForPerson(context, item);
+            DetailNavigator.openRequestsForPerson(context, item);
           },
           onArrowUp:
               NavigationLayout.focusNavbarNotifier.value != null ||

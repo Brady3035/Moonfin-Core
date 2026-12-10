@@ -131,9 +131,7 @@ class DetailSeasonsRow extends StatelessWidget {
                 : (_, event) => onItemKeyEvent!(index, event),
             onTap: onSeasonTap != null
                 ? () => onSeasonTap!(season.indexNumber ?? 0)
-                : () => context.push(
-                    Destinations.item(season.id, serverId: season.serverId),
-                  ),
+                : () => DetailNavigator.openItem(context, season),
             onLongPress: onItemLongPress != null
                 ? () => onItemLongPress!(season)
                 : null,

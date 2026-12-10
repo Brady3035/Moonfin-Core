@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:get_it/get_it.dart';
 import 'package:intl/intl.dart';
-import 'package:playback_core/playback_core.dart';
 
 import '../../../../data/models/aggregated_item.dart';
 import '../../../../data/repositories/tmdb_repository.dart';
@@ -11,7 +9,6 @@ import '../../../../preference/detail_section_layout.dart';
 import '../../../../preference/user_preferences.dart';
 import '../../../../util/detail_playback_info.dart';
 import '../../../../util/detail_track_highlight.dart';
-import '../../../../util/direct_play_reasons_formatter.dart';
 import '../../../../util/media_source_summary.dart';
 import '../../../../util/playback_time_label.dart';
 import '../../../widgets/seerr/seerr_item_chips.dart';
@@ -448,37 +445,21 @@ class _DirectPlayChipState extends State<_DirectPlayChip> {
         return;
       }
       final l10n = AppLocalizations.of(context);
-      final result = info.mediaSources.first;
-      final mediaStreams = result.mediaStreams.isNotEmpty
-          ? result.mediaStreams
-          : streams;
-      final dv = checkClientDolbyVisionTranscodeReason(
-        mediaStreams,
-        widget.prefs,
+      final verdict = DetailDirectPlayDiagnostics.evaluate(
+        source: info.mediaSources.first,
+        rawMediaSource: widget.source,
+        fallbackStreams: streams,
+        prefs: widget.prefs,
+        l10n: l10n,
+        selectedAudioIndex: audioIndex,
+        selectedSubtitleIndex: subtitleIndex,
       );
-      final direct = result.supportsDirectPlay && dv == null;
-      String? reason;
-      if (!direct) {
-        final profile = GetIt.instance.isRegistered<PlaybackManager>()
-            ? GetIt.instance<PlaybackManager>().backend?.getDeviceProfile()
-            : null;
-        reason = buildDirectPlayReasonItems(
-          serverReasons: result.transcodingReasons,
-          mediaSource: {
-            'Container': result.container ?? widget.source['Container'],
-            'Bitrate': result.bitrate ?? widget.source['Bitrate'],
-            'MediaStreams': mediaStreams,
-          },
-          deviceProfile: profile,
-          prefs: widget.prefs,
-          l10n: l10n,
-          selectedAudioIndex: audioIndex,
-          selectedSubtitleIndex: subtitleIndex,
-          maxStreamingBitrate: (profile?['MaxStreamingBitrate'] as num?)
-              ?.toInt(),
-        ).firstOrNull?.description;
-      }
-      setState(() => _verdict = (direct: direct, reason: reason));
+      setState(
+        () => _verdict = (
+          direct: verdict.canDirectPlay,
+          reason: verdict.reasons.firstOrNull?.description,
+        ),
+      );
     } catch (_) {
       // Nothing to show.
       if (mounted && asked == _asked) setState(() => _verdict = null);

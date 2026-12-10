@@ -4,15 +4,14 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get_it/get_it.dart';
-import 'package:go_router/go_router.dart';
 import 'package:server_core/server_core.dart';
 
 import '../../../../data/models/aggregated_item.dart';
 import '../../../../preference/preference_constants.dart';
 import '../../../../preference/user_preferences.dart';
 import '../../../../util/focus/dpad_keys.dart';
-import '../../../navigation/destinations.dart';
 import '../../../widgets/focus/hub_focus_memory.dart';
+import '../item_detail_screen.dart';
 import '../../../widgets/focus/locked_focus_row.dart';
 import '../../../widgets/media_card.dart';
 import '../../../widgets/seerr/seerr_image_urls.dart';
@@ -130,28 +129,7 @@ class MarqueeCard {
 
 /// Opens [item]'s own page, Seerr's for a title the library doesn't have.
 void openMarqueeItem(BuildContext context, AggregatedItem item) {
-  if (item.serverId == 'seerr') {
-    final tmdbId = item.tmdbId;
-    context.push(
-      Destinations.seerrMedia(
-        tmdbId != null && tmdbId.isNotEmpty
-            ? tmdbId
-            : item.id.replaceAll(RegExp(r'^tmdb:(?:movie:|tv:)?'), ''),
-        mediaType:
-            item.seerrMediaType ?? (item.type == 'Series' ? 'tv' : 'movie'),
-        title: item.name,
-      ),
-    );
-    return;
-  }
-  context.push(
-    Destinations.itemOrPhoto(
-      item.id,
-      serverId: item.serverId,
-      type: item.type,
-      channelId: item.channelId,
-    ),
-  );
+  DetailNavigator.openItemOrPhoto(context, item);
 }
 
 /// The gap between cards of [width], with room for a focused one to grow.

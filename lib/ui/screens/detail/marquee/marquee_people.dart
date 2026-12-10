@@ -1,17 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
-import 'package:go_router/go_router.dart';
 import 'package:server_core/server_core.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../../preference/preference_constants.dart';
 import '../../../../preference/user_preferences.dart';
 import '../../../../util/person_kind_labels.dart';
-import '../../../navigation/destinations.dart';
 import '../../../widgets/focus/locked_focus_row.dart';
 import '../../../widgets/navigation_layout.dart';
 import '../../../widgets/offline_aware_image.dart';
 import '../../../widgets/seerr/seerr_image_urls.dart';
+import '../item_detail_screen.dart';
 import 'marquee_layout.dart';
 import 'marquee_rows.dart';
 import 'marquee_theme.dart';
@@ -24,10 +23,11 @@ void openMarqueePerson(
 ) {
   final id = person['Id']?.toString();
   if (id == null) return;
-  context.push(
-    serverId == 'seerr'
-        ? Destinations.seerrPerson(id)
-        : Destinations.item(id, serverId: serverId),
+  DetailNavigator.openPerson(
+    context,
+    id,
+    isSeerrOnly: serverId == 'seerr',
+    serverId: serverId,
   );
 }
 

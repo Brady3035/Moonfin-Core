@@ -2143,7 +2143,7 @@ class _DetailContentState extends State<_DetailContent> {
                 iconBuilder: (size, color) =>
                     SeerrIcon(size: size, color: color),
                 onPressed: () {
-                  _openRequestsForPerson(context, item);
+                  DetailNavigator.openRequestsForPerson(context, item);
                 },
                 isActive: false,
                 focusNode: seerrFocusNode,
@@ -2993,10 +2993,12 @@ class _HeaderSection extends StatelessWidget {
         visibility.shows(DetailSection.lyrics);
     final isCollection = item.type == 'BoxSet';
     final seerrStatus = seerrItemStatus(viewModel);
-    final hasLogo =
-        !isEpisode &&
-        item.logoImageTag != null &&
-        visibility.shows(DetailSection.logo);
+    final resolvedLogo = DetailTitleHeader.resolveLogo(
+      item,
+      showLogo: !isEpisode && visibility.shows(DetailSection.logo),
+      allowSeriesFallback: false,
+    );
+    final hasLogo = resolvedLogo != null;
     final origSubtitle = detailOriginalTitleLine(prefs, item, hasLogo: hasLogo);
 
     final infoColumn = Column(
@@ -3104,24 +3106,14 @@ class _HeaderSection extends StatelessWidget {
           itemId: item.id,
           textAlign: isMobile ? TextAlign.center : null,
         ),
-        if (prefs.effectiveShowDetailRatings &&
-            (viewModel.ratings.isNotEmpty ||
-                item.communityRating != null ||
-                item.criticRating != null ||
-                item.personalRating != null)) ...[
+        if (RatingsRow.forDetailScreen(
+              item: item,
+              extraRatings: viewModel.ratings,
+              prefs: prefs,
+            )
+            case final ratings?) ...[
           const SizedBox(height: 8),
-          RatingsRow(
-            ratings: viewModel.ratings,
-            communityRating: item.communityRating,
-            criticRating: item.criticRating,
-            personalRating: item.personalRating,
-            enableAdditionalRatings: prefs.get(
-              UserPreferences.enableAdditionalRatings,
-            ),
-            enabledRatings: prefs.get(UserPreferences.enabledRatings),
-            showLabels: prefs.get(UserPreferences.showRatingLabels),
-            showBadges: prefs.get(UserPreferences.showRatingBadges),
-          ),
+          ratings,
         ],
         if (item.tagline != null &&
             visibility.shows(DetailSection.tagline)) ...[

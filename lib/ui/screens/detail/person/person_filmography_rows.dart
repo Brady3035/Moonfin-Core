@@ -104,9 +104,7 @@ class FilmographyRow extends StatelessWidget {
             onLongPress: onItemLongPress != null
                 ? () => onItemLongPress!(item)
                 : null,
-            onTap: () => context.push(
-              Destinations.item(item.id, serverId: item.serverId),
-            ),
+            onTap: () => DetailNavigator.openItem(context, item),
           );
         },
       ),
@@ -191,15 +189,11 @@ class SeerrAppearancesRow extends StatelessWidget {
             onKeyEvent: onItemKeyEvent == null
                 ? null
                 : (_, event) => onItemKeyEvent!(index, event),
-            onTap: () {
-              final mediaType = item.mediaType ?? 'movie';
-              context.push(
-                Destinations.seerrMedia(
-                  item.id.toString(),
-                  mediaType: mediaType,
-                ),
-              );
-            },
+            onTap: () => DetailNavigator.openSeerrMedia(
+              context,
+              item.id.toString(),
+              mediaType: item.mediaType ?? 'movie',
+            ),
           );
         },
       ),
@@ -272,15 +266,11 @@ class SeerrCrewCreditsRow extends StatelessWidget {
             onKeyEvent: onItemKeyEvent == null
                 ? null
                 : (_, event) => onItemKeyEvent!(index, event),
-            onTap: () {
-              final mediaType = item.mediaType ?? 'movie';
-              context.push(
-                Destinations.seerrMedia(
-                  item.id.toString(),
-                  mediaType: mediaType,
-                ),
-              );
-            },
+            onTap: () => DetailNavigator.openSeerrMedia(
+              context,
+              item.id.toString(),
+              mediaType: item.mediaType ?? 'movie',
+            ),
           );
         },
       ),

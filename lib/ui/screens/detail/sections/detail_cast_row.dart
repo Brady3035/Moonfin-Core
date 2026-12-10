@@ -75,12 +75,11 @@ class DetailCastRow extends StatelessWidget {
                 : (event) => onItemKeyEvent!(index, event),
             onTap: personId == null
                 ? null
-                : () => context.push(
-                    // A person who only exists in Seerr has a TMDB id, which
-                    // the library wouldn't know what to do with.
-                    serverId == 'seerr'
-                        ? Destinations.seerrPerson(personId)
-                        : Destinations.item(personId, serverId: serverId),
+                : () => DetailNavigator.openPerson(
+                    context,
+                    personId,
+                    isSeerrOnly: serverId == 'seerr',
+                    serverId: serverId,
                   ),
           );
         },

@@ -13,9 +13,7 @@ import '../../../../preference/user_preferences.dart';
 import '../../../../util/platform_detection.dart';
 import '../../../widgets/baked_gradient.dart';
 import '../../../widgets/bottom_nav/bottom_navbar.dart';
-import '../../../widgets/fullscreen_backdrop_switcher.dart';
 import '../../../widgets/live_tv/incomplete_recording.dart';
-import '../../../widgets/logo_view.dart';
 import '../../../widgets/navigation_layout.dart';
 import '../../../widgets/rating_display.dart';
 import '../../../widgets/seerr/seerr_item_status.dart';
@@ -23,7 +21,6 @@ import '../detail_hold.dart';
 import '../detail_layout_metrics.dart';
 import '../detail_page.dart';
 import '../item_detail_screen.dart';
-import '../../../../util/original_title.dart';
 
 /// The title centered over its backdrop, filling the first screen, with the
 /// buttons and ratings under it. Every other part of the page is a section
@@ -306,57 +303,43 @@ class _PremiereDetailContentState extends State<PremiereDetailContent>
   /// stays sharp, since it's the point of this style.
   Widget _buildBackdrop(AggregatedItem item) {
     final own = ownBackdropUrl(item);
-    final amount = widget.prefs
-        .get(UserPreferences.detailsBackgroundBlurAmount)
-        .toDouble()
-        .clamp(0.0, 25.0);
+    final amount = DetailBackdrop.blurAmount(widget.prefs);
     final dim = 0.6 + (amount / 25.0) * 0.4;
-    final showImage = widget.prefs.get(UserPreferences.detailsBackdropEnabled);
     final base = AppColorScheme.background;
 
-    return RepaintBoundary(
-      child: ValueListenableBuilder<String?>(
-        valueListenable: widget.backdropUrl,
-        builder: (context, value, _) {
-          final url = value ?? own;
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              ColoredBox(color: base),
-              if (showImage && url != null && url.isNotEmpty)
-                FullscreenBackdropSwitcher(
-                  imageUrl: url,
-                  duration: const Duration(milliseconds: 350),
-                  alignment: Alignment.topCenter,
-                ),
-              BakedGradient(
-                gradient: RadialGradient(
-                  center: const Alignment(0, -0.3),
-                  radius: 1.1,
-                  colors: [
-                    base.withValues(alpha: 0),
-                    base.withValues(alpha: 0.45 * dim),
-                    base.withValues(alpha: 0.85 * dim),
-                  ],
-                  stops: const [0, 0.65, 1],
-                ),
-              ),
-              BakedGradient(
-                gradient: LinearGradient(
-                  begin: Alignment.bottomCenter,
-                  end: Alignment.topCenter,
-                  colors: [
-                    base,
-                    base.withValues(alpha: 0.8 * dim + 0.2),
-                    base.withValues(alpha: 0),
-                  ],
-                  stops: const [0.06, 0.42, 0.7],
-                ),
-              ),
+    return DetailBackdrop(
+      prefs: widget.prefs,
+      baseColor: base,
+      backdropUrlListenable: widget.backdropUrl,
+      fallbackUrl: own,
+      applyBackdropFit: false,
+      alignment: Alignment.topCenter,
+      overlays: [
+        BakedGradient(
+          gradient: RadialGradient(
+            center: const Alignment(0, -0.3),
+            radius: 1.1,
+            colors: [
+              base.withValues(alpha: 0),
+              base.withValues(alpha: 0.45 * dim),
+              base.withValues(alpha: 0.85 * dim),
             ],
-          );
-        },
-      ),
+            stops: const [0, 0.65, 1],
+          ),
+        ),
+        BakedGradient(
+          gradient: LinearGradient(
+            begin: Alignment.bottomCenter,
+            end: Alignment.topCenter,
+            colors: [
+              base,
+              base.withValues(alpha: 0.8 * dim + 0.2),
+              base.withValues(alpha: 0),
+            ],
+            stops: const [0.06, 0.42, 0.7],
+          ),
+        ),
+      ],
     );
   }
 
@@ -473,86 +456,55 @@ class _PremiereDetailContentState extends State<PremiereDetailContent>
     Size size,
   ) {
     final partOfShow = item.type == 'Episode' || item.type == 'Season';
-    final logoTag = sections.shows(DetailSection.logo)
-        ? item.logoImageTag ?? (partOfShow ? item.seriesLogoImageTag : null)
-        : null;
-    final logoId = logoTag == null
-        ? null
-        : (item.logoImageTag != null ? item.id : item.seriesId);
     final shadows = [
       Shadow(color: AppColors.black.withValues(alpha: 0.6), blurRadius: 24),
     ];
-
     final showName = partOfShow ? (item.seriesName ?? item.name) : item.name;
-    final hasLogo = logoTag != null && logoId != null && logoId.isNotEmpty;
-    final origSubtitle = detailOriginalTitleLine(
-      widget.prefs,
-      item,
-      title: showName,
-      hasLogo: hasLogo,
-    );
-    final Widget mark = hasLogo
-        ? LogoView(
-            imageUrl: _vm.imageApi.getLogoImageUrl(
-              logoId,
-              maxWidth: 800,
-              tag: logoTag,
-            ),
-            maxWidth: landscape ? 520 : 280,
-            maxHeight: landscape ? math.min(150.0, size.height * 0.22) : 110,
-          )
-        : Text(
-            detailHeading(widget.prefs, item, title: showName).toUpperCase(),
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: AppColorScheme.onBackground,
-              fontSize: landscape ? (size.width * 0.052).clamp(40.0, 72.0) : 40,
-              fontWeight: FontWeight.w700,
-              letterSpacing: landscape ? 4 : 3,
-              height: 1.05,
-              shadows: shadows,
-            ),
-          );
-
-    if (!partOfShow) {
-      if (origSubtitle == null) return mark;
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          mark,
-          const SizedBox(height: 8),
-          OriginalTitleSubtitle(
-            text: origSubtitle,
-            color: AppColorScheme.onBackground.withValues(alpha: 0.78),
-            fontSize: landscape ? 18 : 14,
-            textAlign: TextAlign.center,
-            shadows: shadows,
-          ),
-        ],
-      );
-    }
-
     final number = item.type == 'Episode' ? episodeNumber(item) : null;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        mark,
-        const SizedBox(height: 10),
-        Text(
-          [?number, item.name].join(' · '),
-          textAlign: TextAlign.center,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: AppColorScheme.onBackground,
-            fontSize: landscape ? 24 : 20,
-            fontWeight: FontWeight.w600,
-            shadows: shadows,
-          ),
-        ),
-      ],
+
+    return DetailTitleHeader(
+      item: item,
+      prefs: widget.prefs,
+      imageApi: _vm.imageApi,
+      showLogo: sections.shows(DetailSection.logo),
+      title: showName,
+      logoMaxWidth: landscape ? 520 : 280,
+      logoMaxHeight: landscape ? math.min(150.0, size.height * 0.22) : 110,
+      logoFetchMaxWidth: 800,
+      uppercase: true,
+      textAlign: TextAlign.center,
+      titleStyle: TextStyle(
+        color: AppColorScheme.onBackground,
+        fontSize: landscape ? (size.width * 0.052).clamp(40.0, 72.0) : 40,
+        fontWeight: FontWeight.w700,
+        letterSpacing: landscape ? 4 : 3,
+        height: 1.05,
+        shadows: shadows,
+      ),
+      showOriginalTitle: !partOfShow,
+      originalTitleSpacing: 8,
+      originalTitleFontSize: landscape ? 18 : 14,
+      originalTitleAlign: TextAlign.center,
+      originalTitleColor: AppColorScheme.onBackground.withValues(alpha: 0.78),
+      originalTitleShadows: shadows,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      below: partOfShow
+          ? Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text(
+                [?number, item.name].join(' · '),
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: AppColorScheme.onBackground,
+                  fontSize: landscape ? 24 : 20,
+                  fontWeight: FontWeight.w600,
+                  shadows: shadows,
+                ),
+              ),
+            )
+          : null,
     );
   }
 

@@ -11,7 +11,7 @@ import '../../../../../l10n/app_localizations.dart';
 import '../../../../../preference/user_preferences.dart';
 import '../../../../../util/detail_playback_info.dart';
 import '../../../../../util/detail_track_highlight.dart';
-import '../../../../../util/direct_play_reasons_formatter.dart';
+import '../../item_detail_screen.dart' show DetailDirectPlayDiagnostics;
 import '../../../../../util/media_source_summary.dart';
 import '../../../../widgets/focus/focusable_wrapper.dart';
 
@@ -568,39 +568,20 @@ class _SpotlightFileDetailsSectionState
     final profile = manager?.backend?.getDeviceProfile() ?? <String, dynamic>{};
     final bitrate = (profile['MaxStreamingBitrate'] as num?)?.toInt();
 
-    final mediaStreams =
-        source.mediaStreams.isNotEmpty
-            ? source.mediaStreams
-            : mediaSourceStreams(widget.mediaSource);
-
-    final clientDvReason = checkClientDolbyVisionTranscodeReason(
-      mediaStreams,
-      widget.prefs,
+    final verdict = DetailDirectPlayDiagnostics.evaluate(
+      source: source,
+      rawMediaSource: widget.mediaSource,
+      fallbackStreams: mediaSourceStreams(widget.mediaSource),
+      prefs: widget.prefs,
+      l10n: l10n,
+      deviceProfile: profile,
+      selectedAudioIndex: widget.vm.selectedAudioIndex ?? activeAudioIndex,
+      selectedSubtitleIndex:
+          widget.vm.selectedSubtitleIndex ?? activeSubtitleIndex,
+      maxStreamingBitrate: bitrate,
     );
-
-    final canDirectPlay = source.supportsDirectPlay && clientDvReason == null;
-
-    final mediaSourceMap = <String, dynamic>{
-      'Container': source.container ?? widget.mediaSource['Container'],
-      'Bitrate': source.bitrate ?? widget.mediaSource['Bitrate'],
-      'MediaStreams': mediaStreams,
-    };
-
-    final reasons =
-        !canDirectPlay
-            ? buildDirectPlayReasonItems(
-              serverReasons: source.transcodingReasons,
-              mediaSource: mediaSourceMap,
-              deviceProfile: profile,
-              prefs: widget.prefs,
-              l10n: l10n,
-              selectedAudioIndex:
-                  widget.vm.selectedAudioIndex ?? activeAudioIndex,
-              selectedSubtitleIndex:
-                  widget.vm.selectedSubtitleIndex ?? activeSubtitleIndex,
-              maxStreamingBitrate: bitrate,
-            )
-            : const <DirectPlayReasonItem>[];
+    final canDirectPlay = verdict.canDirectPlay;
+    final reasons = verdict.reasons;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

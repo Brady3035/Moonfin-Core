@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:moonfin_design/moonfin_design.dart';
 
@@ -9,7 +8,6 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../preference/detail_section_layout.dart';
 import '../../../../preference/user_preferences.dart';
 import '../../../../util/platform_detection.dart';
-import '../../../navigation/destinations.dart';
 import '../../../widgets/baked_gradient.dart';
 import '../../../widgets/focus/focusable_button.dart';
 import '../../../widgets/fullscreen_backdrop_switcher.dart';
@@ -624,13 +622,7 @@ class _QuickLookDetailContentState extends State<QuickLookDetailContent>
               season: number > 0 ? number : null,
             );
           } else {
-            context.push(
-              Destinations.item(
-                season.id,
-                serverId: season.serverId,
-                full: true,
-              ),
-            );
+            DetailNavigator.openItem(context, season, full: true);
           }
         },
         onNavigateUp: () {

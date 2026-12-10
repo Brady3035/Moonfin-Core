@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
-import 'package:go_router/go_router.dart';
 import 'package:moonfin_design/moonfin_design.dart';
 import 'package:playback_core/playback_core.dart';
 
@@ -15,9 +14,7 @@ import '../../../../preference/detail_section_layout.dart';
 import '../../../../preference/user_preferences.dart';
 import '../../../navigation/destinations.dart';
 import '../../../navigation/playback_launcher.dart';
-import '../../../widgets/fullscreen_backdrop_switcher.dart';
 import '../../../widgets/live_tv/incomplete_recording.dart';
-import '../../../widgets/logo_view.dart';
 import '../../../widgets/offline_aware_image.dart';
 import '../../../widgets/rating_display.dart';
 import '../detail_layout_metrics.dart';
@@ -30,7 +27,6 @@ import '../spotlight/widgets/spotlight_section_modal.dart';
 import 'minimalist_landscape_layout.dart';
 import 'minimalist_portrait_layout.dart';
 import 'widgets/minimalist_episodes_section.dart';
-import '../../../../util/original_title.dart';
 import '../detail_hold.dart';
 
 /// The item types Minimalist draws. A playlist goes to Modern, and everything
@@ -179,42 +175,20 @@ class _MinimalistDetailContentState extends State<MinimalistDetailContent> {
           )
         : null;
 
-    final amount = widget.prefs
-        .get(UserPreferences.detailsBackgroundBlurAmount)
-        .toDouble()
-        .clamp(0.0, 25.0);
+    final amount = DetailBackdrop.blurAmount(widget.prefs);
     const minAlpha = 0.35;
     const maxAlpha = 0.85;
     final alpha = minAlpha + (amount / 25.0) * (maxAlpha - minAlpha);
-    final showImage = widget.prefs.get(UserPreferences.detailsBackdropEnabled);
 
-    return RepaintBoundary(
-      child: ValueListenableBuilder<String?>(
-        valueListenable: widget.backdropUrl,
-        builder: (context, value, _) {
-          final url = value ?? ownBackdrop;
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              ColoredBox(color: AppColorScheme.background),
-              if (showImage && url != null && url.isNotEmpty)
-                DetailBackdropFit(
-                  prefs: widget.prefs,
-                  child: FullscreenBackdropSwitcher(
-                    imageUrl: url,
-                    duration: const Duration(milliseconds: 350),
-                    alignment: landscape
-                        ? Alignment.centerRight
-                        : Alignment.topCenter,
-                  ),
-                ),
-              ColoredBox(
-                color: AppColorScheme.scrim.withValues(alpha: alpha),
-              ),
-            ],
-          );
-        },
-      ),
+    return DetailBackdrop(
+      prefs: widget.prefs,
+      baseColor: AppColorScheme.background,
+      backdropUrlListenable: widget.backdropUrl,
+      fallbackUrl: ownBackdrop,
+      alignment: landscape ? Alignment.centerRight : Alignment.topCenter,
+      overlays: [
+        ColoredBox(color: AppColorScheme.scrim.withValues(alpha: alpha)),
+      ],
     );
   }
 
@@ -234,14 +208,6 @@ class _MinimalistDetailContentState extends State<MinimalistDetailContent> {
     final showLogo = DetailSectionVisibility.of(
       widget.prefs,
     ).shows(DetailSection.logo);
-    final logoTag = showLogo
-        ? item.logoImageTag ??
-              (isEpisodeOrSeason ? item.seriesLogoImageTag : null)
-        : null;
-    final logoId = logoTag == null
-        ? null
-        : (item.logoImageTag != null ? item.id : item.seriesId);
-
     final maxWidth = landscape ? 340.0 : 220.0;
     // A share of the screen on a short canvas, where a flat 160 is nearly a
     // third of it and crowds out the rail below.
@@ -249,34 +215,23 @@ class _MinimalistDetailContentState extends State<MinimalistDetailContent> {
         ? math.min(160.0, MediaQuery.sizeOf(context).height * 0.21)
         : 110.0;
 
-    final hasLogo = logoTag != null && logoId != null && logoId.isNotEmpty;
-    final origSubtitle = detailOriginalTitleLine(
-      widget.prefs,
-      item,
-      hasLogo: hasLogo,
+    final showMark = DetailTitleHeader(
+      item: item,
+      prefs: widget.prefs,
+      imageApi: _vm.imageApi,
+      showLogo: showLogo,
+      title: isEpisodeOrSeason ? (item.seriesName ?? item.name) : null,
+      logoMaxWidth: maxWidth,
+      logoMaxHeight: maxHeight,
+      titleStyle: _titleStyle(landscape),
+      showOriginalTitle: !isEpisode,
+      originalTitleSpacing: 6,
+      originalTitleFontSize: landscape ? 18 : 14,
+      originalTitleColor: AppColorScheme.onSurface.withValues(alpha: 0.78),
+      originalTitleShadows: const [
+        Shadow(blurRadius: 10, color: Color(0x99000000)),
+      ],
     );
-
-    final Widget showMark;
-    if (hasLogo) {
-      showMark = LogoView(
-        imageUrl: _vm.imageApi.getLogoImageUrl(
-          logoId,
-          maxWidth: 700,
-          tag: logoTag,
-        ),
-        maxWidth: maxWidth,
-        maxHeight: maxHeight,
-      );
-    } else {
-      showMark = Text(
-        isEpisodeOrSeason
-            ? (item.seriesName ?? item.name)
-            : detailHeading(widget.prefs, item),
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: _titleStyle(landscape),
-      );
-    }
 
     if (!isEpisode) {
       return Column(
@@ -285,15 +240,6 @@ class _MinimalistDetailContentState extends State<MinimalistDetailContent> {
         mainAxisSize: MainAxisSize.min,
         children: [
           showMark,
-          if (origSubtitle != null) ...[
-            const SizedBox(height: 6),
-            OriginalTitleSubtitle(
-              text: origSubtitle,
-              color: AppColorScheme.onSurface.withValues(alpha: 0.78),
-              fontSize: landscape ? 18 : 14,
-              shadows: const [Shadow(blurRadius: 10, color: Color(0x99000000))],
-            ),
-          ],
           IncompleteRecordingDetailLine(itemId: item.id),
         ],
       );
@@ -550,15 +496,8 @@ class _MinimalistDetailContentState extends State<MinimalistDetailContent> {
   }
 
   // Titles the library lacks come from Seerr and open its request page.
-  void _openCollectionItem(AggregatedItem entry) => context.push(
-    entry.serverId == 'seerr'
-        ? Destinations.seerrMedia(
-            entry.id,
-            mediaType: entry.seerrMediaType,
-            title: entry.name,
-          )
-        : Destinations.item(entry.id, serverId: entry.serverId),
-  );
+  void _openCollectionItem(AggregatedItem entry) =>
+      DetailNavigator.openItem(context, entry);
 
   Future<void> _openSectionModal(
     SpotlightModalContent Function() buildContent, {

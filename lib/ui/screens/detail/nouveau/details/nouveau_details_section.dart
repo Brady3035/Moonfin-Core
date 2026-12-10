@@ -17,7 +17,7 @@ import '../../../../../preference/preference_constants.dart';
 import '../../../../../preference/user_preferences.dart';
 import '../../../../../util/detail_playback_info.dart';
 import '../../../../../util/detail_track_highlight.dart';
-import '../../../../../util/play_method_label.dart';
+import '../../../../../util/media_source_summary.dart';
 import '../../../../navigation/destinations.dart';
 import '../../../../widgets/focus/focusable_wrapper.dart';
 import '../../../../widgets/navigation_layout.dart';
@@ -25,7 +25,8 @@ import '../../../../widgets/seerr/seerr_item_chips.dart';
 import '../../../../widgets/seerr/seerr_item_status.dart';
 import '../../../../widgets/seerr/seerr_stats_card.dart';
 import '../../../../widgets/seerr/seerr_streaming_row.dart';
-import '../../item_detail_screen.dart' show selectedMediaSourceForItem;
+import '../../item_detail_screen.dart'
+    show DetailDirectPlayDiagnostics, selectedMediaSourceForItem;
 import '../shared/nouveau_spacing.dart';
 
 class NouveauDetailsSection extends StatefulWidget {
@@ -1973,9 +1974,23 @@ class NouveauDetailsSectionState extends State<NouveauDetailsSection> {
       orElse: () => playbackInfo.mediaSources.first,
     );
 
-    final canDirectPlay = source.supportsDirectPlay;
+    final rawMediaSource = widget.selectedMediaSource;
+    final fallbackStreams = rawMediaSource != null
+        ? mediaSourceStreams(rawMediaSource)
+        : const <Map<String, dynamic>>[];
+    final verdict = DetailDirectPlayDiagnostics.evaluate(
+      source: source,
+      rawMediaSource: rawMediaSource,
+      fallbackStreams: fallbackStreams,
+      prefs: GetIt.instance<UserPreferences>(),
+      l10n: l10n,
+      selectedAudioIndex: widget.viewModel.selectedAudioIndex,
+      selectedSubtitleIndex: widget.viewModel.selectedSubtitleIndex,
+    );
 
-    final reasons = source.transcodingReasons;
+    final canDirectPlay = verdict.canDirectPlay;
+
+    final reasons = verdict.reasons;
 
     final statusColor = canDirectPlay
         ? AppColorScheme.statusAvailable
@@ -2019,9 +2034,7 @@ class NouveauDetailsSectionState extends State<NouveauDetailsSection> {
           Padding(
             padding: const EdgeInsets.only(left: 14),
             child: Text(
-              reasons
-                  .map((reason) => transcodeReasonLabel(reason, l10n))
-                  .join(' · '),
+              reasons.map((reason) => reason.description).join(' · '),
               style: textTheme.labelSmall?.copyWith(
                 color: foreground.withValues(alpha: 0.4),
                 height: 1.35,

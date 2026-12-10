@@ -16,7 +16,6 @@ import '../../../../util/platform_detection.dart';
 import '../../../../util/seerr_credits.dart';
 import '../../../../util/wheel_scroll_controller.dart';
 import '../../../widgets/baked_gradient.dart';
-import '../../../widgets/fullscreen_backdrop_switcher.dart';
 import '../../../widgets/navigation_layout.dart';
 import '../detail_layout_metrics.dart';
 import '../item_detail_screen.dart';
@@ -1358,11 +1357,7 @@ class NouveauDetailContentState extends State<NouveauDetailContent> {
 
     final portrait = _usePortraitLayout(context);
 
-    final backgroundAmount = widget.prefs
-        .get(UserPreferences.detailsBackgroundBlurAmount)
-        .toDouble()
-        .clamp(0.0, 25.0)
-        .toDouble();
+    final backgroundAmount = DetailBackdrop.blurAmount(widget.prefs);
 
     final opacityFactor = backgroundAmount / 25.0;
 
@@ -1376,26 +1371,13 @@ class NouveauDetailContentState extends State<NouveauDetailContent> {
       return (alpha * gradientScale).clamp(0.0, 1.0).toDouble();
     }
 
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        ColoredBox(color: base),
-
-        DetailBackdropFit(
-          prefs: widget.prefs,
-          child: FullscreenBackdropSwitcher(
-            imageUrl:
-                backdropUrl != null &&
-                    backdropUrl.isNotEmpty &&
-                    widget.prefs.get(UserPreferences.detailsBackdropEnabled)
-                ? backdropUrl
-                : null,
-            duration: const Duration(milliseconds: 350),
-            alignment: portrait ? Alignment.topCenter : Alignment.centerRight,
-            fadeInDuration: Duration.zero,
-          ),
-        ),
-
+    return DetailBackdrop(
+      prefs: widget.prefs,
+      baseColor: base,
+      fallbackUrl: backdropUrl,
+      alignment: portrait ? Alignment.topCenter : Alignment.centerRight,
+      fadeInDuration: Duration.zero,
+      overlays: [
         ColoredBox(color: scrim.withValues(alpha: overlayAlpha)),
 
         if (!portrait)

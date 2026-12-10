@@ -29,7 +29,6 @@ import '../../../../util/date_format_util.dart';
 import '../../../../util/seerr_credits.dart';
 import '../../../../util/detail_playback_info.dart';
 import '../../../../util/detail_track_highlight.dart';
-import '../../../../util/direct_play_reasons_formatter.dart';
 import '../../../../util/episode_playability.dart';
 import '../../../../util/item_watch_state.dart';
 import '../../../../util/media_source_summary.dart';
@@ -68,12 +67,16 @@ import '../playlist_sort_filter_bar.dart';
 import '../item_detail_screen.dart'
     show
         DetailActionBar,
+        DetailBackdrop,
         DetailButtonStyle,
         DetailCastRow,
         DetailChaptersRow,
+        DetailDirectPlayDiagnostics,
         DetailFeaturesRow,
         DetailEpisodeCard,
+        DetailNavigator,
         DetailSimilarRow,
+        DetailTitleHeader,
         DetailTrackList,
         ExpandableBiography,
         detailEndsAt,
@@ -1449,12 +1452,7 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
                 qualityToggle: true,
                 season: season.indexNumber,
               )
-            : context.push(
-                Destinations.item(
-                  season.id,
-                  serverId: season.serverId,
-                ),
-              ),
+            : DetailNavigator.openItem(context, season),
       );
     }
     final seasonLabelStyle = textTheme.labelMedium?.copyWith(
@@ -2444,9 +2442,11 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
                 return FocusableWrapper(
                   focusNode: index == 0 ? _studiosFirstFocusNode : null,
                   onSelect: name.isNotEmpty
-                      ? () => context.push(
-                          Destinations.studio(name, serverId: item.serverId),
-                        )
+                      ? () => DetailNavigator.openStudio(
+                            context,
+                            name,
+                            serverId: item.serverId,
+                          )
                       : null,
                   borderRadius: 12,
                   suppressFocusGlow: true,
@@ -3440,31 +3440,19 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
             .toList() ??
             const [];
 
-    final clientDvReason = checkClientDolbyVisionTranscodeReason(
-      mediaStreams,
-      widget.prefs,
+    final verdict = DetailDirectPlayDiagnostics.evaluate(
+      source: source,
+      rawMediaSource: selectedSource,
+      fallbackStreams: mediaStreams,
+      prefs: widget.prefs,
+      l10n: l10n,
+      deviceProfile: profile,
+      selectedAudioIndex: _vm.selectedAudioIndex ?? activeAudioIndex,
+      selectedSubtitleIndex: _vm.selectedSubtitleIndex ?? activeSubtitleIndex,
+      maxStreamingBitrate: bitrate,
     );
-
-    final canDirectPlay = source.supportsDirectPlay && clientDvReason == null;
-
-    final mediaSourceMap = <String, dynamic>{
-      'Container': source.container ?? selectedSource?['Container'],
-      'Bitrate': source.bitrate ?? selectedSource?['Bitrate'],
-      'MediaStreams': mediaStreams,
-    };
-
-    final reasons = !canDirectPlay
-        ? buildDirectPlayReasonItems(
-            serverReasons: source.transcodingReasons,
-            mediaSource: mediaSourceMap,
-            deviceProfile: profile,
-            prefs: widget.prefs,
-            l10n: l10n,
-            selectedAudioIndex: _vm.selectedAudioIndex ?? activeAudioIndex,
-            selectedSubtitleIndex: _vm.selectedSubtitleIndex ?? activeSubtitleIndex,
-            maxStreamingBitrate: bitrate,
-          )
-        : const <DirectPlayReasonItem>[];
+    final canDirectPlay = verdict.canDirectPlay;
+    final reasons = verdict.reasons;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -3606,19 +3594,7 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
                 isFavorite: entry.isFavorite,
                 itemType: entry.type,
                 watchedBehavior: watchedBehavior,
-                onTap: () {
-                  if (entry.serverId == 'seerr') {
-                    final mediaType = entry.seerrMediaType ??
-                        (entry.type == 'Series' ? 'tv' : 'movie');
-                    context.push(
-                      Destinations.seerrMedia(entry.id, mediaType: mediaType),
-                    );
-                  } else {
-                    context.push(
-                      Destinations.item(entry.id, serverId: entry.serverId),
-                    );
-                  }
-                },
+                onTap: () => DetailNavigator.openItem(context, entry),
               );
             },
           ),
@@ -3755,35 +3731,8 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
                               return KeyEventResult.ignored;
                             }
                           : null,
-                      onTap: () {
-                        if (entry.serverId == 'seerr') {
-                          final mediaType = entry.seerrMediaType ??
-                              (entry.type == 'Series' ? 'tv' : 'movie');
-                          final tmdbId = entry.tmdbId;
-                          final targetId = (tmdbId != null && tmdbId.isNotEmpty)
-                              ? tmdbId
-                              : entry.id.replaceAll(
-                                  RegExp(r'^tmdb:(?:movie:|tv:)?'),
-                                  '',
-                                );
-                          context.push(
-                            Destinations.seerrMedia(
-                              targetId,
-                              mediaType: mediaType,
-                              title: entry.name,
-                            ),
-                          );
-                        } else {
-                          context.push(
-                            Destinations.itemOrPhoto(
-                              entry.id,
-                              serverId: entry.serverId,
-                              type: entry.type,
-                              channelId: entry.channelId,
-                            ),
-                          );
-                        }
-                      },
+                      onTap: () =>
+                          DetailNavigator.openItemOrPhoto(context, entry),
                     );
                   },
                 ),
@@ -4218,11 +4167,11 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
     final overview = cleanOverview(item.overview?.trim());
     final hideTitleAndLogo = _landscape && _buildUpNext(context, item) != null;
     final hasUpNext = _landscape && _buildUpNext(context, item) != null;
-    final showRatings = widget.prefs.effectiveShowDetailRatings &&
-        (_vm.ratings.isNotEmpty ||
-            item.communityRating != null ||
-            item.criticRating != null ||
-            item.personalRating != null);
+    final ratingsRow = RatingsRow.forDetailScreen(
+      item: item,
+      extraRatings: _vm.ratings,
+      prefs: widget.prefs,
+    );
 
     final desktopScale = _desktopUiScale(prefs: widget.prefs);
     final logoScaleFactor = desktopScale > 1.1 ? 0.70 : 1.0;
@@ -4723,19 +4672,9 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
             const SizedBox(height: 6),
             techRow,
           ],
-          if (showRatings) ...[
+          if (ratingsRow != null) ...[
             const SizedBox(height: 6),
-            RatingsRow(
-              ratings: _vm.ratings,
-              communityRating: item.communityRating,
-              criticRating: item.criticRating,
-              personalRating: item.personalRating,
-              enableAdditionalRatings:
-                  widget.prefs.get(UserPreferences.enableAdditionalRatings),
-              enabledRatings: widget.prefs.get(UserPreferences.enabledRatings),
-              showLabels: widget.prefs.get(UserPreferences.showRatingLabels),
-              showBadges: widget.prefs.get(UserPreferences.showRatingBadges),
-            ),
+            ratingsRow,
           ],
           const SizedBox(height: 6),
         ],
@@ -5170,53 +5109,41 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
   Widget _buildBackdrop(bool landscape, String? backdropUrl) {
     final base = AppColorScheme.background;
     final item = _vm.item;
-    final url = !widget.prefs.get(UserPreferences.detailsBackdropEnabled)
-        ? null
-        : backdropUrl ?? (item?.type == 'Person' ? (_randomBackdropUrl ?? _imageUrl(item!)) : null);
-    final blurAmount = widget.prefs
-        .get(UserPreferences.detailsBackgroundBlurAmount)
-        .toDouble();
+    final url =
+        backdropUrl ??
+        (item?.type == 'Person' ? (_randomBackdropUrl ?? _imageUrl(item!)) : null);
+    final blurAmount = DetailBackdrop.blurAmount(widget.prefs);
     final opacityFactor = blurAmount / 25.0;
     final maxAlpha = item?.type == 'Person' ? 0.40 : 0.80;
     final alpha = opacityFactor * maxAlpha;
     final gradientScale = 0.3 + 0.7 * opacityFactor;
 
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        ColoredBox(color: base),
-        if (url != null && url.isNotEmpty) ...[
-          DetailBackdropFit(
-            prefs: widget.prefs,
-            child: OfflineAwareImage(
-              imageUrl: url,
-              fit: BoxFit.cover,
-              alignment: landscape ? Alignment.centerRight : Alignment.topCenter,
-              fadeInDuration: Duration.zero,
-              sourceAspectRatio: 16 / 9,
-              maxDecodeWidth: ArtworkDecode.maxSourceWidth,
-              priority: ImageFetchPriority.high,
-              errorWidget: (context, url, error) => const SizedBox.shrink(),
-            ),
-          ),
-          if (item?.type == 'Person' && _randomBackdropUrl == null)
-            Positioned.fill(
-              child: GlassSettings.blursBackdrop
-                  ? BackdropFilter(
-                      filter: ImageFilter.blur(
-                        sigmaX: GlassSettings.capSigma(12),
-                        sigmaY: GlassSettings.capSigma(12),
-                      ),
-                      child: Container(
-                        color: AppColorScheme.scrim.withValues(alpha: 0.2),
-                      ),
-                    )
-                  : Container(
-                      color: AppColorScheme.scrim.withValues(alpha: 0.35),
+    return DetailBackdrop(
+      prefs: widget.prefs,
+      baseColor: base,
+      fallbackUrl: url,
+      useOfflineAwareImage: true,
+      alignment: landscape ? Alignment.centerRight : Alignment.topCenter,
+      imageOverlays: [
+        if (item?.type == 'Person' && _randomBackdropUrl == null)
+          Positioned.fill(
+            child: GlassSettings.blursBackdrop
+                ? BackdropFilter(
+                    filter: ImageFilter.blur(
+                      sigmaX: GlassSettings.capSigma(12),
+                      sigmaY: GlassSettings.capSigma(12),
                     ),
-            ),
-          ColoredBox(color: AppColorScheme.scrim.withValues(alpha: alpha)),
-        ],
+                    child: Container(
+                      color: AppColorScheme.scrim.withValues(alpha: 0.2),
+                    ),
+                  )
+                : Container(
+                    color: AppColorScheme.scrim.withValues(alpha: 0.35),
+                  ),
+          ),
+        ColoredBox(color: AppColorScheme.scrim.withValues(alpha: alpha)),
+      ],
+      overlays: [
         if (landscape) ...[
           BakedGradient(
             gradient: LinearGradient(
@@ -5474,17 +5401,19 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
     );
     final topInset = TopToolbar.baseHeightFor(context);
 
-    final isEpisode = item.type == 'Episode';
-    final logoTag = _sections.shows(DetailSection.logo)
-        ? item.logoImageTag ?? (isEpisode ? item.seriesLogoImageTag : null)
-        : null;
-    final logoId = logoTag != null ? (item.logoImageTag != null ? item.id : item.seriesId) : null;
+    final resolvedLogo = DetailTitleHeader.resolveLogo(
+      item,
+      showLogo: _sections.shows(DetailSection.logo),
+      includeSeasonInFallback: false,
+    );
+    final logoTag = resolvedLogo?.tag;
+    final logoId = resolvedLogo?.itemId;
 
-    final showRatings = widget.prefs.effectiveShowDetailRatings &&
-        (_vm.ratings.isNotEmpty ||
-            item.communityRating != null ||
-            item.criticRating != null ||
-            item.personalRating != null);
+    final ratingsRow = RatingsRow.forDetailScreen(
+      item: item,
+      extraRatings: _vm.ratings,
+      prefs: widget.prefs,
+    );
 
     final selectedSource = selectedMediaSourceForItem(item, widget.selectedMediaSourceId);
 
@@ -5540,19 +5469,9 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
               ],
               _metadataRow(context, item, selectedSource),
               IncompleteRecordingDetailLine(itemId: item.id),
-              if (showRatings) ...[
+              if (ratingsRow != null) ...[
                 const SizedBox(height: 6),
-                RatingsRow(
-                  ratings: _vm.ratings,
-                  communityRating: item.communityRating,
-                  criticRating: item.criticRating,
-                  personalRating: item.personalRating,
-                  enableAdditionalRatings:
-                      widget.prefs.get(UserPreferences.enableAdditionalRatings),
-                  enabledRatings: widget.prefs.get(UserPreferences.enabledRatings),
-                  showLabels: widget.prefs.get(UserPreferences.showRatingLabels),
-                  showBadges: widget.prefs.get(UserPreferences.showRatingBadges),
-                ),
+                ratingsRow,
               ],
             ],
           )

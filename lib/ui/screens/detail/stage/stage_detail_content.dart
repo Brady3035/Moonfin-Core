@@ -10,18 +10,13 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../preference/detail_section_layout.dart';
 import '../../../../preference/user_preferences.dart';
 import '../../../widgets/bottom_nav/bottom_navbar.dart';
-import '../../../widgets/bounded_network_image.dart';
-import '../../../widgets/fullscreen_backdrop_switcher.dart';
-import '../../../widgets/image_source.dart' show ArtworkDecode;
 import '../../../widgets/live_tv/incomplete_recording.dart';
-import '../../../widgets/logo_view.dart';
 import '../../../widgets/navigation_layout.dart';
 import '../../../widgets/rating_display.dart';
 import '../../../widgets/seerr/seerr_item_status.dart';
 import '../detail_layout_metrics.dart';
 import '../detail_page.dart';
 import '../item_detail_screen.dart';
-import '../../../../util/original_title.dart';
 import '../detail_hold.dart';
 
 /// The poster-led detail screen. On a TV or desktop the poster stands on the
@@ -345,52 +340,21 @@ class _StageDetailContentState extends State<StageDetailContent>
 
   Widget _buildBackdrop(AggregatedItem item, bool landscape) {
     final own = ownBackdropUrl(item);
-    final amount = widget.prefs
-        .get(UserPreferences.detailsBackgroundBlurAmount)
-        .toDouble()
-        .clamp(0.0, 25.0);
+    final amount = DetailBackdrop.blurAmount(widget.prefs);
     // The page sits on the picture rather than beside it, so the darkening
     // keeps a floor even with the slider at the bottom.
     final alpha = 0.55 + (amount / 25.0) * 0.3;
-    final blur = GlassSettings.blursBackdrop && amount > 0;
-    final showImage = widget.prefs.get(UserPreferences.detailsBackdropEnabled);
-    final alignment = landscape ? Alignment.center : Alignment.topCenter;
 
-    return RepaintBoundary(
-      child: ValueListenableBuilder<String?>(
-        valueListenable: widget.backdropUrl,
-        builder: (context, value, _) {
-          final url = value ?? own;
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              ColoredBox(color: AppColorScheme.background),
-              if (showImage && url != null && url.isNotEmpty)
-                DetailBackdropFit(
-                  prefs: widget.prefs,
-                  child: FullscreenBackdropSwitcher(
-                    imageUrl: url,
-                    duration: const Duration(milliseconds: 350),
-                    alignment: alignment,
-                    imageBuilder: blur
-                        ? (imageUrl) => BoundedNetworkImage(
-                            imageUrl: imageUrl,
-                            alignment: alignment,
-                            sourceAspectRatio: 16 / 9,
-                            maxWidth: ArtworkDecode.maxSourceWidth,
-                            blurSigma: GlassSettings.capSigma(amount),
-                            priority: ImageFetchPriority.high,
-                          )
-                        : null,
-                  ),
-                ),
-              ColoredBox(
-                color: AppColorScheme.scrim.withValues(alpha: alpha),
-              ),
-            ],
-          );
-        },
-      ),
+    return DetailBackdrop(
+      prefs: widget.prefs,
+      baseColor: AppColorScheme.background,
+      backdropUrlListenable: widget.backdropUrl,
+      fallbackUrl: own,
+      blurMode: DetailBackdropBlurMode.gaussianBlur,
+      alignment: landscape ? Alignment.center : Alignment.topCenter,
+      overlays: [
+        ColoredBox(color: AppColorScheme.scrim.withValues(alpha: alpha)),
+      ],
     );
   }
 
@@ -588,12 +552,6 @@ class _StageDetailContentState extends State<StageDetailContent>
     DetailSectionVisibility sections,
   ) {
     final partOfShow = item.type == 'Episode' || item.type == 'Season';
-    final logoTag = sections.shows(DetailSection.logo)
-        ? item.logoImageTag ?? (partOfShow ? item.seriesLogoImageTag : null)
-        : null;
-    final logoId = logoTag == null
-        ? null
-        : (item.logoImageTag != null ? item.id : item.seriesId);
     final size = MediaQuery.sizeOf(context);
     final titleStyle = TextStyle(
       color: AppColorScheme.onBackground,
@@ -603,72 +561,38 @@ class _StageDetailContentState extends State<StageDetailContent>
     );
 
     final showName = partOfShow ? (item.seriesName ?? item.name) : item.name;
-    final hasLogo = logoTag != null && logoId != null && logoId.isNotEmpty;
-    final origSubtitle = detailOriginalTitleLine(
-      widget.prefs,
-      item,
-      title: showName,
-      hasLogo: hasLogo,
-    );
     // The logo's box is sized ahead of it, so the text under it stays put
     // when it loads.
     final logoHeight = landscape ? math.min(110.0, size.height * 0.16) : 90.0;
-    final Widget mark = hasLogo
-        ? SizedBox(
-            height: logoHeight,
-            child: Align(
-              alignment: Alignment.bottomLeft,
-              child: LogoView(
-                imageUrl: _vm.imageApi.getLogoImageUrl(
-                  logoId,
-                  maxWidth: 700,
-                  tag: logoTag,
-                ),
-                maxWidth: landscape ? 360 : 240,
-                maxHeight: logoHeight,
-              ),
-            ),
-          )
-        : Text(
-            detailHeading(widget.prefs, item, title: showName),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: titleStyle,
-          );
-
-    if (!partOfShow) {
-      if (origSubtitle == null) return mark;
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          mark,
-          const SizedBox(height: 4),
-          OriginalTitleSubtitle(
-            text: origSubtitle,
-            fontSize: landscape ? 16 : 14,
-          ),
-        ],
-      );
-    }
-
     final number = item.type == 'Episode' ? episodeNumber(item) : null;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        mark,
-        const SizedBox(height: 8),
-        Text(
-          [?number, item.name].join(' · '),
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: titleStyle.copyWith(
-            fontSize: landscape ? 26 : 22,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ],
+
+    return DetailTitleHeader(
+      item: item,
+      prefs: widget.prefs,
+      imageApi: _vm.imageApi,
+      showLogo: sections.shows(DetailSection.logo),
+      title: showName,
+      logoMaxWidth: landscape ? 360 : 240,
+      logoMaxHeight: logoHeight,
+      fixedLogoBoxHeight: logoHeight,
+      titleStyle: titleStyle,
+      showOriginalTitle: !partOfShow,
+      originalTitleSpacing: 4,
+      originalTitleFontSize: landscape ? 16 : 14,
+      below: partOfShow
+          ? Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                [?number, item.name].join(' · '),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: titleStyle.copyWith(
+                  fontSize: landscape ? 26 : 22,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            )
+          : null,
     );
   }
 

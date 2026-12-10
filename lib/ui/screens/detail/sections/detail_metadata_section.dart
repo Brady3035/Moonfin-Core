@@ -312,8 +312,11 @@ class DetailMetadataSectionState extends State<DetailMetadataSection> {
               name: name,
               id: id,
               onTap: id != null
-                  ? () =>
-                        context.push(Destinations.item(id, serverId: serverId))
+                  ? () => DetailNavigator.openItemById(
+                        context,
+                        id,
+                        serverId: serverId,
+                      )
                   : null,
             );
           }).toList(),
@@ -334,8 +337,11 @@ class DetailMetadataSectionState extends State<DetailMetadataSection> {
               name: name,
               id: id,
               onTap: id != null
-                  ? () =>
-                        context.push(Destinations.item(id, serverId: serverId))
+                  ? () => DetailNavigator.openItemById(
+                        context,
+                        id,
+                        serverId: serverId,
+                      )
                   : null,
             );
           }).toList(),
@@ -354,8 +360,10 @@ class DetailMetadataSectionState extends State<DetailMetadataSection> {
               name: name,
               id: id,
               onTap: name.isNotEmpty
-                  ? () => context.push(
-                      Destinations.studio(name, serverId: serverId),
+                  ? () => DetailNavigator.openStudio(
+                      context,
+                      name,
+                      serverId: serverId,
                     )
                   : null,
             );

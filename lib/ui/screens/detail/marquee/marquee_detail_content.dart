@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:get_it/get_it.dart';
-import 'package:go_router/go_router.dart';
 import 'package:moonfin_design/moonfin_design.dart';
 import 'package:playback_core/playback_core.dart';
 
@@ -32,7 +31,6 @@ import '../../../widgets/settings/settings_panel.dart';
 import '../../../widgets/skeleton/skeleton_shimmer.dart';
 import '../../../widgets/focus/can_claim_initial_focus.dart';
 import '../../../widgets/focus/hub_focus_memory.dart';
-import '../../../widgets/fullscreen_backdrop_switcher.dart';
 import '../../../widgets/media_card.dart';
 import '../../../widgets/navigation_layout.dart';
 import '../../../widgets/seerr/seerr_item_status.dart';
@@ -822,8 +820,11 @@ class _MarqueeDetailContentState extends State<MarqueeDetailContent>
         seasonId: seasonId,
         episodeId: item.type == 'Episode' ? item.id : null,
       );
-      context.pushReplacement(
-        Destinations.item(seriesId, serverId: item.serverId),
+      DetailNavigator.openItemById(
+        context,
+        seriesId,
+        serverId: item.serverId,
+        replace: true,
       );
     });
     return true;
@@ -1522,11 +1523,7 @@ class _MarqueeDetailContentState extends State<MarqueeDetailContent>
   /// whole page on TV and desktop, at the top of the page on the phone.
   Widget _art(AggregatedItem item, MarqueeMetrics m) {
     final own = ownBackdropUrl(item);
-    final amount = widget.prefs
-        .get(UserPreferences.detailsBackgroundBlurAmount)
-        .toDouble()
-        .clamp(0.0, 25.0);
-    final showImage = widget.prefs.get(UserPreferences.detailsBackdropEnabled);
+    final amount = DetailBackdrop.blurAmount(widget.prefs);
     final base = MarqueeTheme.background;
     // The phone's art is the top of the page and stays bright, except
     // behind a cover (audiobook, album, artist, playlist), whose title and
@@ -1537,75 +1534,55 @@ class _MarqueeDetailContentState extends State<MarqueeDetailContent>
         : (marqueeHasCoverHero(item.type) ? 0.55 : 0.05);
     final dim = floor + (amount / 25.0) * 0.35;
 
-    return RepaintBoundary(
-      child: ValueListenableBuilder<String?>(
-        valueListenable: widget.backdropUrl,
-        builder: (context, value, _) {
-          final url = value ?? own;
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              ColoredBox(color: base),
-              if (showImage && url != null && url.isNotEmpty) ...[
-                // ponytail: the phone's art has its own box at the top of the
-                // page, so the fit-to-width backdrop setting doesn't apply.
-                if (m.isPhone)
-                  FullscreenBackdropSwitcher(
-                    imageUrl: url,
-                    duration: const Duration(milliseconds: 350),
+    return DetailBackdrop(
+      prefs: widget.prefs,
+      baseColor: base,
+      backdropUrlListenable: widget.backdropUrl,
+      fallbackUrl: own,
+      // The phone's art has its own box at the top of the page, so the
+      // fit-to-width backdrop setting doesn't apply.
+      applyBackdropFit: !m.isPhone,
+      alignment: m.isPhone ? Alignment.center : Alignment.topRight,
+      imageOverlays: [
+        ColoredBox(color: AppColors.black.withValues(alpha: dim)),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: m.isPhone
+                ? LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      base.withValues(alpha: 0),
+                      base.withValues(alpha: 0.3),
+                      base.withValues(alpha: 0.85),
+                      base,
+                    ],
+                    stops: const [0, 0.45, 0.8, 0.96],
                   )
-                else
-                  DetailBackdropFit(
-                    prefs: widget.prefs,
-                    child: FullscreenBackdropSwitcher(
-                      imageUrl: url,
-                      duration: const Duration(milliseconds: 350),
-                      alignment: Alignment.topRight,
-                    ),
+                : LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                    colors: [
+                      base,
+                      base.withValues(alpha: 0.85),
+                      base.withValues(alpha: 0.2),
+                    ],
+                    stops: const [0, 0.4, 0.8],
                   ),
-                ColoredBox(color: AppColors.black.withValues(alpha: dim)),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: m.isPhone
-                        ? LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              base.withValues(alpha: 0),
-                              base.withValues(alpha: 0.3),
-                              base.withValues(alpha: 0.85),
-                              base,
-                            ],
-                            stops: const [0, 0.45, 0.8, 0.96],
-                          )
-                        : LinearGradient(
-                            begin: Alignment.centerLeft,
-                            end: Alignment.centerRight,
-                            colors: [
-                              base,
-                              base.withValues(alpha: 0.85),
-                              base.withValues(alpha: 0.2),
-                            ],
-                            stops: const [0, 0.4, 0.8],
-                          ),
-                  ),
-                ),
-                if (!m.isPhone)
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.bottomCenter,
-                        end: Alignment.topCenter,
-                        colors: [base, base.withValues(alpha: 0)],
-                        stops: const [0, 0.5],
-                      ),
-                    ),
-                  ),
-              ],
-            ],
-          );
-        },
-      ),
+          ),
+        ),
+        if (!m.isPhone)
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.bottomCenter,
+                end: Alignment.topCenter,
+                colors: [base, base.withValues(alpha: 0)],
+                stops: const [0, 0.5],
+              ),
+            ),
+          ),
+      ],
     );
   }
 

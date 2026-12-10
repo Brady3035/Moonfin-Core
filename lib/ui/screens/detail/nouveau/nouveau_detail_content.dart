@@ -74,6 +74,23 @@ class NouveauDetailContentState extends State<NouveauDetailContent> {
   final GlobalKey<DetailActionButtonsState> _actionButtonsKey =
       GlobalKey<DetailActionButtonsState>();
 
+  // The page's actions: the hero's button row draws them, and the episode
+  // and collection cards play through them.
+  late DetailActionController _actions;
+
+  DetailActionController _makeActions() {
+    final vm = widget.viewModel;
+    return DetailActionController(
+      DetailActionStateHost(
+        this,
+        viewModel: vm,
+        readItemId: () => vm.item?.id,
+        readSelectedMediaSourceId: () => widget.selectedMediaSourceId,
+        onSourceChanged: (id) => widget.onSelectedMediaSourceChanged(id),
+      ),
+    )..attach(autoPlay: widget.autoPlay);
+  }
+
   final GlobalKey<NouveauHeroState> _heroKey =
       GlobalKey<NouveauHeroState>();
 
@@ -707,6 +724,7 @@ class NouveauDetailContentState extends State<NouveauDetailContent> {
   void initState() {
     super.initState();
 
+    _actions = _makeActions();
     _vm.addListener(_onViewModelChanged);
 
     NavigationLayout.focusDetailsPlayButtonNotifier.value =
@@ -938,6 +956,14 @@ class NouveauDetailContentState extends State<NouveauDetailContent> {
       oldWidget.viewModel.removeListener(_onViewModelChanged);
 
       widget.viewModel.addListener(_onViewModelChanged);
+
+      // A launch may still run through the old one, so it goes after this
+      // frame, once the row has moved to the new one.
+      final old = _actions;
+      _actions = _makeActions();
+      WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+    } else {
+      _actions.hostUpdated(autoPlay: widget.autoPlay);
     }
 
     if (widget.initialFocusNode != oldWidget.initialFocusNode) {
@@ -979,6 +1005,7 @@ class NouveauDetailContentState extends State<NouveauDetailContent> {
     }
 
     _vm.removeListener(_onViewModelChanged);
+    _actions.dispose();
     _scrollController.dispose();
 
     super.dispose();
@@ -1031,10 +1058,10 @@ class NouveauDetailContentState extends State<NouveauDetailContent> {
               item: item,
               viewModel: _vm,
               actionButtonsKey: _actionButtonsKey,
+              actions: _actions,
               selectedMediaSourceId: widget.selectedMediaSourceId,
               onSelectedMediaSourceChanged: widget.onSelectedMediaSourceChanged,
               initialFocusNode: widget.initialFocusNode,
-              autoPlay: widget.autoPlay,
               actionsExpanded: widget.actionsExpanded,
               onActionsExpandedChanged: widget.onActionsExpandedChanged,
               onNavigateDown: () => _moveDown(_heroKey),
@@ -1179,7 +1206,7 @@ class NouveauDetailContentState extends State<NouveauDetailContent> {
           key: _episodesSectionKey,
           viewModel: _vm,
           prefs: widget.prefs,
-          actionButtonsKey: _actionButtonsKey,
+          actions: _actions,
           onBackdropItemFocused: widget.onBackdropItemFocused,
           onNavigateUp: () => _moveUp(_episodesSectionKey),
           onNavigateDown: () => _moveDown(_episodesSectionKey),
@@ -1454,7 +1481,7 @@ class NouveauDetailContentState extends State<NouveauDetailContent> {
       viewModel: _vm,
       prefs: widget.prefs,
       visibility: _visibility,
-      actionButtonsKey: _actionButtonsKey,
+      actions: _actions,
       onNavigateUp: () => _moveUp(_collectionSectionKey),
       onNavigateDown: () => _moveDown(_collectionSectionKey),
       onRevealRequested: _scheduleOuterReveal,

@@ -27,7 +27,8 @@ import 'nouveau_season_selector.dart';
 
 class NouveauEpisodesSection extends StatefulWidget {
   final ItemDetailViewModel viewModel;
-  final GlobalKey<DetailActionButtonsState> actionButtonsKey;
+  /// The page's actions, which play what this section's cards start.
+  final DetailActionController actions;
   final UserPreferences prefs;
   final ValueChanged<AggregatedItem>? onBackdropItemFocused;
   final bool Function()? onNavigateUp;
@@ -36,7 +37,7 @@ class NouveauEpisodesSection extends StatefulWidget {
   const NouveauEpisodesSection({
     super.key,
     required this.viewModel,
-    required this.actionButtonsKey,
+    required this.actions,
     required this.prefs,
     this.onBackdropItemFocused,
     this.onNavigateUp,
@@ -838,14 +839,8 @@ class NouveauEpisodesSectionState extends State<NouveauEpisodesSection> {
   }
 
   void _playEpisode(BuildContext context, AggregatedItem episode) {
-    final actionButtons = widget.actionButtonsKey.currentState;
-
-    if (actionButtons == null) {
-      return;
-    }
-
     unawaited(
-      actionButtons.playItem(
+      widget.actions.playItem(
         context,
         episode,
         resume: watchStateOf(episode).hasProgress,

@@ -35,10 +35,13 @@ class NouveauHero extends StatefulWidget {
   final String? selectedMediaSourceId;
   final ValueChanged<String?> onSelectedMediaSourceChanged;
   final FocusNode? initialFocusNode;
-  final bool autoPlay;
   final bool actionsExpanded;
   final ValueChanged<bool> onActionsExpandedChanged;
+  /// Marks the button row, so focus can tell a node is still in it.
   final GlobalKey<DetailActionButtonsState> actionButtonsKey;
+
+  /// The page's actions, which the button row draws.
+  final DetailActionController actions;
   final bool Function()? onNavigateDown;
 
   const NouveauHero({
@@ -50,10 +53,10 @@ class NouveauHero extends StatefulWidget {
     required this.selectedMediaSourceId,
     required this.onSelectedMediaSourceChanged,
     required this.initialFocusNode,
-    required this.autoPlay,
     required this.actionsExpanded,
     required this.onActionsExpandedChanged,
     required this.actionButtonsKey,
+    required this.actions,
     this.onNavigateDown,
   });
 
@@ -397,12 +400,12 @@ class NouveauHeroState extends State<NouveauHero> {
 
     final actions = DetailActionButtons(
       key: widget.actionButtonsKey,
+      controller: widget.actions,
       viewModel: viewModel,
       itemId: item.id,
       selectedMediaSourceId: widget.selectedMediaSourceId,
       onSelectedMediaSourceChanged: widget.onSelectedMediaSourceChanged,
       tvPlayFocusNode: widget.initialFocusNode,
-      autoPlay: widget.autoPlay,
       modernStyle: true,
       nouveauStyle: true,
       fullWidthPrimary: isPhonePortrait,

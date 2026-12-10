@@ -33,7 +33,8 @@ class NouveauCollectionSection extends StatefulWidget {
 
   /// A hidden playlist order reads as an empty playlist.
   final DetailSectionVisibility visibility;
-  final GlobalKey<DetailActionButtonsState> actionButtonsKey;
+  /// The page's actions, which play what this section's cards start.
+  final DetailActionController actions;
   final bool Function()? onNavigateUp;
   final bool Function()? onNavigateDown;
   final ValueChanged<GlobalKey>? onRevealRequested;
@@ -43,7 +44,7 @@ class NouveauCollectionSection extends StatefulWidget {
     required this.viewModel,
     required this.prefs,
     this.visibility = DetailSectionVisibility.all,
-    required this.actionButtonsKey,
+    required this.actions,
     this.onNavigateUp,
     this.onNavigateDown,
     this.onRevealRequested,
@@ -741,14 +742,8 @@ class NouveauCollectionSectionState
   }
 
   void _playItem(BuildContext context, AggregatedItem item) {
-    final actionButtons = widget.actionButtonsKey.currentState;
-
-    if (actionButtons == null) {
-      return;
-    }
-
     unawaited(
-      actionButtons.playItem(
+      widget.actions.playItem(
         context,
         item,
         resume: watchStateOf(item).hasProgress,

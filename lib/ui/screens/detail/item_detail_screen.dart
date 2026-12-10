@@ -2223,9 +2223,12 @@ class DetailActionButtonsState extends State<DetailActionButtons>
       builder: (dialogContext) => ListenableBuilder(
         listenable: listenable,
         builder: (listContext, _) {
+          // Labels from the menu's own context: the row's may be gone by
+          // now (another page opened over it). The actions still run from
+          // the row, as they did before the menu went live.
           final live = <_DetailActionButton>[
             for (final btn in extraButtons)
-              if (mounted) ?_actionForOverflow(context, btn),
+              ?_actionForOverflow(context, btn, labelContext: listContext),
           ];
           return ListView.builder(
             shrinkWrap: true,
@@ -2254,8 +2257,9 @@ class DetailActionButtonsState extends State<DetailActionButtons>
 
   _DetailActionButton? _actionForOverflow(
     BuildContext context,
-    Widget button,
-  ) {
+    Widget button, {
+    BuildContext? labelContext,
+  }) {
     if (button is _DetailActionButton) {
       return button;
     }
@@ -2264,10 +2268,15 @@ class DetailActionButtonsState extends State<DetailActionButtons>
         context,
         button.item,
         resolveAudioStreamIndex: button.resolveAudioStreamIndex,
+        labelContext: labelContext,
       );
     }
     if (button is _DeleteDownloadButton) {
-      return _actions._deleteDownloadAction(context, button.item);
+      return _actions._deleteDownloadAction(
+        context,
+        button.item,
+        labelContext: labelContext,
+      );
     }
     return null;
   }

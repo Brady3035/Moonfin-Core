@@ -915,12 +915,15 @@ class _DeleteDownloadButton extends StatelessWidget {
 /// The download and delete-download actions, resolved once for the row's
 /// buttons, the More menu and Nouveau, so all of them show the same state.
 mixin _DetailDownloadActions on _DetailActionCore {
+  /// [context] is where the action runs; [labelContext], when given, is
+  /// where its label is read, for a menu that outlives the row it came from.
   _DetailActionButton _downloadAction(
     BuildContext context,
     AggregatedItem item, {
     int? Function()? resolveAudioStreamIndex,
+    BuildContext? labelContext,
   }) {
-    final l10n = AppLocalizations.of(context);
+    final l10n = AppLocalizations.of(labelContext ?? context);
     final service = GetIt.instance.isRegistered<DownloadService>()
         ? GetIt.instance<DownloadService>()
         : null;
@@ -1006,11 +1009,14 @@ mixin _DetailDownloadActions on _DetailActionCore {
   /// Null while the item has no downloaded files.
   _DetailActionButton? _deleteDownloadAction(
     BuildContext context,
-    AggregatedItem item,
-  ) {
+    AggregatedItem item, {
+    BuildContext? labelContext,
+  }) {
     if (!_availableOffline || !_itemDownloaded) return null;
     return _DetailActionButton(
-      label: AppLocalizations.of(context).deleteDownloadedFiles,
+      label: AppLocalizations.of(
+        labelContext ?? context,
+      ).deleteDownloadedFiles,
       icon: Icons.delete_outline,
       onPressed: () => _DeleteDownloadButton._confirmDelete(
         context,

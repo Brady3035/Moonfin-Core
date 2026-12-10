@@ -3,6 +3,7 @@
 // row's logic out of DetailActionButtonsState can't change them unnoticed.
 // Also pins the download action's label in each download state, as the
 // overflow menu builds it.
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
@@ -289,6 +290,7 @@ void main() {
     ItemDetailViewModel vm, {
     int maxVisible = 99,
     bool overflowAsMenu = false,
+    ValueListenable<bool>? showRow,
   }) async {
     tester.view.physicalSize = const Size(1920, 1080);
     tester.view.devicePixelRatio = 1.0;
@@ -300,12 +302,17 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: SingleChildScrollView(
-            child: DetailActionButtons(
-              viewModel: vm,
-              itemId: 'item-1',
-              onSelectedMediaSourceChanged: (_) {},
-              maxVisibleButtonsOverride: maxVisible,
-              overflowAsMenu: overflowAsMenu,
+            child: ValueListenableBuilder<bool>(
+              valueListenable: showRow ?? ValueNotifier(true),
+              builder: (context, show, _) => show
+                  ? DetailActionButtons(
+                      viewModel: vm,
+                      itemId: 'item-1',
+                      onSelectedMediaSourceChanged: (_) {},
+                      maxVisibleButtonsOverride: maxVisible,
+                      overflowAsMenu: overflowAsMenu,
+                    )
+                  : const SizedBox.shrink(),
             ),
           ),
         ),
@@ -608,6 +615,48 @@ void main() {
       await pumpRow(tester, vm);
       await tester.pump(const Duration(milliseconds: 100));
       expect(_actionSignature(tester), contains('Retry|e238|A'));
+    });
+
+    testWidgets('the menu keeps its download row after its button row goes', (
+      tester,
+    ) async {
+      when(() => downloads.activeDownloads).thenReturn({
+        'item-1': const DownloadProgress(
+          itemId: 'item-1',
+          fileName: 'f',
+          progress: 0.42,
+        ),
+      });
+      final showRow = ValueNotifier(true);
+      addTearDown(showRow.dispose);
+      final vm = await loadItem(_cases['Movie unwatched']!);
+      await pumpRow(
+        tester,
+        vm,
+        maxVisible: 2,
+        overflowAsMenu: true,
+        showRow: showRow,
+      );
+      tester
+          .state<DetailActionButtonsState>(find.byType(DetailActionButtons))
+          .openOverflowMenu();
+      await tester.pumpAndSettle();
+      // The page under the menu drops the row, then the menu rebuilds.
+      showRow.value = false;
+      await tester.pump();
+      tester.view.physicalSize = const Size(1600, 1000);
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      final labels = [
+        for (final e
+            in find
+                .byWidgetPredicate(
+                  (w) => w.runtimeType.toString() == '_SpotlightOverflowTile',
+                )
+                .evaluate())
+          (e.widget as dynamic).action.label as String,
+      ];
+      expect(labels, contains('42%'));
     });
 
     testWidgets('an offline copy offers Delete in the menu', (tester) async {

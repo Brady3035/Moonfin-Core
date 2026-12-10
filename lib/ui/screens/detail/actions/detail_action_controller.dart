@@ -38,8 +38,89 @@ class DetailActionController extends _DetailActionCore
     _maybeScheduleIndexPrefetch();
   }
 
+  bool _attached = false;
+  bool _autoPlayRequested = false;
+  bool _autoPlayTriggered = false;
+  String? _syncedItemId;
+  String? _syncedSourceId;
+
+  /// For a screen that owns this controller rather than a button row: starts
+  /// it and follows its view model, so the item's lookups run again when it
+  /// loads or changes and [autoPlay] plays it once it is there. Call
+  /// [hostUpdated] when the screen's item, version or autoPlay changes.
+  void attach({bool autoPlay = false}) {
+    assert(!_attached);
+    _attached = true;
+    _autoPlayRequested = autoPlay;
+    _syncedItemId = host.itemId;
+    _syncedSourceId = host.selectedMediaSourceId;
+    start();
+    viewModel.addListener(_onAttachedViewModelChanged);
+    maybeAutoPlay(requested: autoPlay);
+  }
+
+  /// What a button row does on its widget updating, for an attached
+  /// controller: resets the picked tracks when the item or version changed,
+  /// and asks again for whatever the item now needs.
+  void hostUpdated({bool? autoPlay}) {
+    final itemId = host.itemId;
+    final sourceId = host.selectedMediaSourceId;
+    final itemChanged = itemId != _syncedItemId;
+    if (itemChanged || sourceId != _syncedSourceId) {
+      _selectedAudioIndex = null;
+      _selectedSubtitleIndex = null;
+    }
+    _syncedItemId = itemId;
+    _syncedSourceId = sourceId;
+    if (autoPlay != null) _autoPlayRequested = autoPlay;
+    widgetUpdated(itemChanged: itemChanged);
+    maybeAutoPlay(requested: _autoPlayRequested);
+  }
+
+  void _onAttachedViewModelChanged() {
+    if (!host.mounted) return;
+    widgetUpdated(itemChanged: false);
+    maybeAutoPlay(requested: _autoPlayRequested);
+  }
+
+  /// Plays the item once it has loaded while [requested], replacing the
+  /// route first so going back doesn't play it again. Asking again after
+  /// [requested] was false plays it again.
+  void maybeAutoPlay({required bool requested}) {
+    if (!requested) {
+      _autoPlayTriggered = false;
+      return;
+    }
+    if (_autoPlayTriggered) return;
+
+    final item = viewModel.item;
+    if (item == null) return;
+
+    _autoPlayTriggered = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!host.mounted) return;
+      final context = host.context;
+
+      // Consume autoPlay from the current detail route so back navigation
+      // doesn't re-trigger playback. The browsed season has to survive the
+      // rewrite, or the screen reloads against the item's own season.
+      context.replace(
+        Destinations.item(
+          item.id,
+          serverId: item.serverId,
+          seasonContext: viewModel.contextSeasonId,
+        ),
+      );
+
+      final isPhoto = item.type == 'Photo';
+      final ws = watchStateOf(item);
+      _play(context, item, resume: !isPhoto && ws.hasProgress);
+    });
+  }
+
   @override
   void dispose() {
+    if (_attached) viewModel.removeListener(_onAttachedViewModelChanged);
     _downloadService?.removeListener(_onDownloadChanged);
     _recordingOwners?.removeListener(_onOwnersChanged);
     _indexPrefetchTimer?.cancel();

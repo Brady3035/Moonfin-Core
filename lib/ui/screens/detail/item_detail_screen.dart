@@ -1195,6 +1195,10 @@ void _openRequestsForPerson(BuildContext context, AggregatedItem item) {
 }
 
 class DetailActionButtons extends StatefulWidget {
+  /// The actions this row draws, when its screen owns them. The screen then
+  /// starts, updates and disposes it, and runs autoPlay. Null: the row makes
+  /// its own from its other fields.
+  final DetailActionController? controller;
   final ItemDetailViewModel viewModel;
   final String? itemId;
   final String? selectedMediaSourceId;
@@ -1293,6 +1297,7 @@ class DetailActionButtons extends StatefulWidget {
 
   const DetailActionButtons({
     super.key,
+    this.controller,
     required this.viewModel,
     this.itemId,
     this.selectedMediaSourceId,
@@ -1630,7 +1635,10 @@ class _HorizontalActionRowState extends State<_HorizontalActionRow> {
 class DetailActionButtonsState extends State<DetailActionButtons>
     implements DetailActionHost {
   /// Everything the buttons do; this state only draws them and moves focus.
-  late final DetailActionController _actions;
+  late DetailActionController _actions;
+
+  /// Whether this row made [_actions] and so runs its lifecycle.
+  bool get _ownsActions => widget.controller == null;
 
   bool _localExpanded = false;
   bool get _expanded => widget.actionsExpanded ?? _localExpanded;
@@ -1642,7 +1650,6 @@ class DetailActionButtonsState extends State<DetailActionButtons>
     }
   }
 
-  bool _autoPlayTriggered = false;
   StreamSubscription<Object?>? _userSub;
   final FocusNode _localTvPlayFocusNode = FocusNode(
     debugLabel: 'detail_play_button',
@@ -1801,13 +1808,17 @@ class DetailActionButtonsState extends State<DetailActionButtons>
   @override
   void initState() {
     super.initState();
-    _actions = DetailActionController(this)..addListener(_onActionsChanged);
+    _actions = (widget.controller ?? DetailActionController(this))
+      ..addListener(_onActionsChanged);
     _userSub = GetIt.instance<UserRepository>().currentUserStream.listen((_) {
       if (!mounted) return;
       setState(() {});
     });
-    _actions.start();
-    _maybeTriggerAutoPlay();
+    if (_ownsActions) {
+      _actions
+        ..start()
+        ..maybeAutoPlay(requested: widget.autoPlay);
+    }
   }
 
   void _onActionsChanged() {
@@ -1816,9 +1827,8 @@ class DetailActionButtonsState extends State<DetailActionButtons>
 
   @override
   void dispose() {
-    _actions
-      ..removeListener(_onActionsChanged)
-      ..dispose();
+    _actions.removeListener(_onActionsChanged);
+    if (_ownsActions) _actions.dispose();
     _userSub?.cancel();
     _localTvPlayFocusNode.dispose();
     _overflowMoreFocusNode.dispose();
@@ -2429,42 +2439,27 @@ class DetailActionButtonsState extends State<DetailActionButtons>
   @override
   void didUpdateWidget(covariant DetailActionButtons oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.controller != oldWidget.controller) {
+      _actions.removeListener(_onActionsChanged);
+      if (oldWidget.controller == null) _actions.dispose();
+      _actions = (widget.controller ?? DetailActionController(this))
+        ..addListener(_onActionsChanged);
+      if (_ownsActions) {
+        _actions
+          ..start()
+          ..maybeAutoPlay(requested: widget.autoPlay);
+      }
+      return;
+    }
+    if (!_ownsActions) return;
     if (oldWidget.selectedMediaSourceId != widget.selectedMediaSourceId ||
         oldWidget.itemId != widget.itemId) {
       _actions._selectedAudioIndex = null;
       _actions._selectedSubtitleIndex = null;
     }
-    // Auto play can be asked for again once the first has been used up.
-    if (widget.autoPlay && !oldWidget.autoPlay) _autoPlayTriggered = false;
-    _actions.widgetUpdated(itemChanged: oldWidget.itemId != widget.itemId);
-    _maybeTriggerAutoPlay();
-  }
-
-  void _maybeTriggerAutoPlay() {
-    if (!widget.autoPlay || _autoPlayTriggered) return;
-
-    final item = widget.viewModel.item;
-    if (item == null) return;
-
-    _autoPlayTriggered = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-
-      // Consume autoPlay from the current detail route so back navigation
-      // doesn't re-trigger playback. The browsed season has to survive the
-      // rewrite, or the screen reloads against the item's own season.
-      context.replace(
-        Destinations.item(
-          item.id,
-          serverId: item.serverId,
-          seasonContext: viewModel.contextSeasonId,
-        ),
-      );
-
-      final isPhoto = item.type == 'Photo';
-      final ws = watchStateOf(item);
-      _actions._play(context, item, resume: !isPhoto && ws.hasProgress);
-    });
+    _actions
+      ..widgetUpdated(itemChanged: oldWidget.itemId != widget.itemId)
+      ..maybeAutoPlay(requested: widget.autoPlay);
   }
 
   bool _isManagementButton(_DetailActionButton button) {

@@ -312,7 +312,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
   }
 
-  // Captured on the Stage 1 code (detail-screen-stage1, f16c6996b).
+  // Captured before the action logic moved out of DetailActionButtonsState.
   const expected = <String, List<String>>{
     'Movie unwatched': [
       'Play|e4cb|P',
@@ -412,7 +412,7 @@ void main() {
     });
   }
 
-  // Captured on the Stage 1 code too.
+  // Captured before the move too.
   group('with downloads allowed', () {
     late _Downloads downloads;
 

@@ -1665,13 +1665,6 @@ class DetailActionButtonsState extends State<DetailActionButtons>
   /// Everything the buttons do; this state only draws them and moves focus.
   late final DetailActionController _actions;
 
-  int? get _selectedAudioIndex => viewModel.selectedAudioIndex;
-  set _selectedAudioIndex(int? value) => viewModel.selectedAudioIndex = value;
-
-  int? get _selectedSubtitleIndex => viewModel.selectedSubtitleIndex;
-  set _selectedSubtitleIndex(int? value) =>
-      viewModel.selectedSubtitleIndex = value;
-
   bool _localExpanded = false;
   bool get _expanded => widget.actionsExpanded ?? _localExpanded;
   set _expanded(bool val) {
@@ -2551,8 +2544,8 @@ class DetailActionButtonsState extends State<DetailActionButtons>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.selectedMediaSourceId != widget.selectedMediaSourceId ||
         oldWidget.itemId != widget.itemId) {
-      _selectedAudioIndex = null;
-      _selectedSubtitleIndex = null;
+      _actions._selectedAudioIndex = null;
+      _actions._selectedSubtitleIndex = null;
     }
     // Auto play can be asked for again once the first has been used up.
     if (widget.autoPlay && !oldWidget.autoPlay) _autoPlayTriggered = false;

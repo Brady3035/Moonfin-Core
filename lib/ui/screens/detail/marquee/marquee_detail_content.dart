@@ -141,8 +141,40 @@ class _MarqueeDetailContentState extends State<MarqueeDetailContent>
   String? _heldId;
   Timer? _pickTimer;
   MarqueeItemModels? _models;
+  // The hero's strip per item. Only its More menu is reached through it, on
+  // a long press of a season's poster.
   final _rowKeys = <String, GlobalKey<DetailActionButtonsState>>{};
   final _sourceIds = <String, String?>{};
+
+  // Each picked item's actions, so it plays with its own version and tracks.
+  // One whose model was replaced (a retry) is kept to the end, since a
+  // launch may still be running through it.
+  final _itemActions =
+      <String, (ItemDetailViewModel, DetailActionController)>{};
+  final _retiredActions = <DetailActionController>[];
+
+  DetailActionController _actionsFor(String id, ItemDetailViewModel vm) {
+    final held = _itemActions[id];
+    if (held != null && identical(held.$1, vm)) return held.$2;
+    if (held != null) _retiredActions.add(held.$2);
+    final actions = DetailActionController(
+      DetailActionStateHost(
+        this,
+        viewModel: vm,
+        readItemId: () => id,
+        readSelectedMediaSourceId: () => _sourceIds[id],
+        onSourceChanged: (source) => _pickSource(id, vm, source),
+      ),
+    )..attach();
+    _itemActions[id] = (vm, actions);
+    return actions;
+  }
+
+  void _pickSource(String id, ItemDetailViewModel vm, String? source) {
+    setState(() => _sourceIds[id] = source);
+    unawaited(vm.load(mediaSourceId: source));
+    _itemActions[id]?.$2.hostUpdated();
+  }
 
   /// The strip's item last frame, to put focus back on Play when the strip
   /// changes under it.
@@ -165,6 +197,16 @@ class _MarqueeDetailContentState extends State<MarqueeDetailContent>
   UserPreferences get pagePrefs => widget.prefs;
 
   @override
+  String? get pageSelectedMediaSourceId => widget.selectedMediaSourceId;
+
+  @override
+  ValueChanged<String?> get pageOnSelectedMediaSourceChanged =>
+      widget.onSelectedMediaSourceChanged;
+
+  @override
+  bool get pageAutoPlay => widget.autoPlay;
+
+  @override
   ValueChanged<bool>? get pageNavbarToggle => null;
 
   FocusNode _tabNode(MarqueeTab tab) => pageNode('tab-${tab.name}');
@@ -176,6 +218,12 @@ class _MarqueeDetailContentState extends State<MarqueeDetailContent>
   void dispose() {
     routeLifecycleObserver.unsubscribe(this);
     _pickTimer?.cancel();
+    for (final (_, actions) in _itemActions.values) {
+      actions.dispose();
+    }
+    for (final actions in _retiredActions) {
+      actions.dispose();
+    }
     _models?.dispose();
     super.dispose();
   }
@@ -513,12 +561,13 @@ class _MarqueeDetailContentState extends State<MarqueeDetailContent>
       return;
     }
     final isHome = book.id == home.id;
-    final row = isHome
-        ? actionsKey.currentState
-        : _rowKeys[book.id]?.currentState;
-    final ready = isHome ? home : _models?.peek(book.id)?.item;
-    if (row == null || ready == null) return;
-    unawaited(row.playItem(context, ready, resume: hasResumePosition(ready)));
+    final bookVm = isHome ? null : _models?.peek(book.id);
+    final ready = isHome ? home : bookVm?.item;
+    if (ready == null) return;
+    final actions = isHome ? pageActions : _actionsFor(book.id, bookVm!);
+    unawaited(
+      actions.playItem(context, ready, resume: hasResumePosition(ready)),
+    );
   }
 
   void _pickPoster(AggregatedItem season) =>
@@ -557,7 +606,7 @@ class _MarqueeDetailContentState extends State<MarqueeDetailContent>
   /// Plays [episode] from its card's button, without picking it first: it
   /// goes in the hero and plays through its own strip, so its version and
   /// tracks apply. The phone's hero never changes: there the episode plays
-  /// through a strip kept off screen ([_offstageId]).
+  /// once its model is in ([_offstageId]).
   void _playEpisode(AggregatedItem episode, MarqueeMetrics m) {
     _pickTimer?.cancel();
     if (m.isPhone) {
@@ -572,42 +621,25 @@ class _MarqueeDetailContentState extends State<MarqueeDetailContent>
     });
   }
 
-  /// The phone's off-screen strip: the episode last played from the list,
-  /// kept up so its launch can finish.
+  /// The episode last played from the phone's list, whose model the page
+  /// follows until it is in.
   String? _offstageId;
   String? _playWhenReady;
 
-  /// The phone's off-screen strip, once its episode is in, playing it the
-  /// first time.
-  Widget? _offstageStrip(MarqueeMetrics m) {
-    final id = _offstageId;
+  /// Plays the phone's episode from the list once its model is in.
+  void _playListedEpisodeWhenReady() {
+    final id = _playWhenReady;
     final vm = id == null ? null : _models?.peek(id);
-    if (id == null || vm == null || !MarqueeItemModels.isReady(vm)) {
-      return null;
-    }
+    if (id == null || vm == null || !MarqueeItemModels.isReady(vm)) return;
+    _playWhenReady = null;
     final item = vm.item!;
-    final key = _rowKeys.putIfAbsent(id, GlobalKey.new);
-    if (_playWhenReady == id) {
-      _playWhenReady = null;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        final row = key.currentState;
-        if (!mounted || row == null) return;
-        unawaited(row.playItem(context, item, resume: hasResumePosition(item)));
-      });
-    }
-    // Hidden, so out of reach of Tab too; its key still plays it.
-    return Offstage(
-      child: ExcludeFocus(
-        child: _strip(
-          item,
-          m,
-          vm: vm,
-          key: key,
-          sourceId: _sourceIds[id],
-          detached: true,
-        ),
-      ),
-    );
+    final actions = _actionsFor(id, vm);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(
+        actions.playItem(context, item, resume: hasResumePosition(item)),
+      );
+    });
   }
 
   /// The phone's season picker: every season in a sheet, a tap opens it.
@@ -670,7 +702,6 @@ class _MarqueeDetailContentState extends State<MarqueeDetailContent>
     final vm = _itemModels.retried(episode);
     final sections = DetailSectionVisibility.of(widget.prefs);
     final l10n = AppLocalizations.of(context);
-    final key = GlobalKey<DetailActionButtonsState>();
     unawaited(
       showMarqueeSheet(
         context,
@@ -680,18 +711,7 @@ class _MarqueeDetailContentState extends State<MarqueeDetailContent>
           metrics: m,
           onRetry: () => _itemModels.retried(episode),
           overviewOf: overviewText,
-          strip: (item) => _strip(
-            item,
-            m,
-            vm: vm,
-            key: key,
-            sourceId: _sourceIds[item.id],
-            onSource: (source) {
-              setState(() => _sourceIds[item.id] = source);
-              unawaited(vm.load(mediaSourceId: source));
-            },
-            detached: true,
-          ),
+          strip: (item) => _strip(item, m, vm: vm, detached: true),
           mediaLine: (item) => MarqueeMediaLine(
             item: item,
             vm: vm,
@@ -718,10 +738,15 @@ class _MarqueeDetailContentState extends State<MarqueeDetailContent>
   /// its version and tracks apply. Select on another one, or a click, puts
   /// it in the hero first. The phone lists its episodes instead.
   void _onEpisode(AggregatedItem episode, int index, MarqueeMetrics m) {
-    final row = _rowKeys[episode.id]?.currentState;
-    final ready = _models?.peek(episode.id)?.item;
-    if (_shownId == episode.id && row != null && ready != null) {
-      unawaited(row.playItem(context, ready, resume: hasResumePosition(ready)));
+    final episodeVm = _models?.peek(episode.id);
+    final ready = episodeVm?.item;
+    if (_shownId == episode.id && ready != null) {
+      unawaited(
+        _actionsFor(
+          episode.id,
+          episodeVm!,
+        ).playItem(context, ready, resume: hasResumePosition(ready)),
+      );
       return;
     }
     _pickTimer?.cancel();
@@ -994,11 +1019,6 @@ class _MarqueeDetailContentState extends State<MarqueeDetailContent>
             m,
             vm: shownVm,
             key: _rowKeys.putIfAbsent(id, GlobalKey.new),
-            sourceId: _sourceIds[id],
-            onSource: (source) {
-              setState(() => _sourceIds[id] = source);
-              unawaited(shownVm.load(mediaSourceId: source));
-            },
           ),
         ),
       );
@@ -1038,11 +1058,11 @@ class _MarqueeDetailContentState extends State<MarqueeDetailContent>
     if (shown != null && _playWhenShown == shown.id) {
       _playWhenShown = null;
       final id = shown.id;
+      final actions = _actionsFor(id, shownVm!);
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        final row = _rowKeys[id]?.currentState;
-        if (!mounted || row == null) return;
+        if (!mounted) return;
         unawaited(
-          row.playItem(context, shown, resume: hasResumePosition(shown)),
+          actions.playItem(context, shown, resume: hasResumePosition(shown)),
         );
       });
     }
@@ -1224,6 +1244,7 @@ class _MarqueeDetailContentState extends State<MarqueeDetailContent>
       ],
     );
 
+    if (phone) _playListedEpisodeWhenReady();
     final bottom = bottomNavContentPadding(context, 48);
     final Widget page;
     if (phone) {
@@ -1268,7 +1289,6 @@ class _MarqueeDetailContentState extends State<MarqueeDetailContent>
         else
           _art(item, m),
         page,
-        if (phone) ?_offstageStrip(m),
       ],
     );
   }
@@ -1349,8 +1369,6 @@ class _MarqueeDetailContentState extends State<MarqueeDetailContent>
     MarqueeMetrics m, {
     ItemDetailViewModel? vm,
     GlobalKey<DetailActionButtonsState>? key,
-    String? sourceId,
-    ValueChanged<String?>? onSource,
     bool detached = false,
   }) {
     final rowVm = vm ?? _vm;
@@ -1362,14 +1380,16 @@ class _MarqueeDetailContentState extends State<MarqueeDetailContent>
                   .floor()
         : 6;
     final buttons = DetailActionButtons(
-      key: key ?? actionsKey,
+      key: key ?? (vm == null ? actionsKey : null),
+      controller: vm == null ? pageActions : _actionsFor(item.id, vm),
       viewModel: rowVm,
       itemId: item.id,
       selectedMediaSourceId: vm == null
           ? widget.selectedMediaSourceId
-          : sourceId,
-      onSelectedMediaSourceChanged:
-          onSource ?? widget.onSelectedMediaSourceChanged,
+          : _sourceIds[item.id],
+      onSelectedMediaSourceChanged: vm == null
+          ? widget.onSelectedMediaSourceChanged
+          : (source) => _pickSource(item.id, vm, source),
       // A detached strip (the phone's sheet, or off screen) is a second one:
       // the page's focus nodes stay with the page's own.
       tvPlayFocusNode: detached ? null : widget.initialFocusNode,
@@ -1386,8 +1406,6 @@ class _MarqueeDetailContentState extends State<MarqueeDetailContent>
               return KeyEventResult.handled;
             },
       onArrowRightAtEnd: () {},
-      // Only the page's own row autoplays; an episode's row is for picking.
-      autoPlay: vm == null && widget.autoPlay,
       modernStyle: true,
       marqueeStyle: true,
       marqueeStub: switch (item.type) {

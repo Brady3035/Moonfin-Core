@@ -162,6 +162,16 @@ class _QuickLookDetailContentState extends State<QuickLookDetailContent>
   UserPreferences get pagePrefs => widget.prefs;
 
   @override
+  String? get pageSelectedMediaSourceId => widget.selectedMediaSourceId;
+
+  @override
+  ValueChanged<String?> get pageOnSelectedMediaSourceChanged =>
+      widget.onSelectedMediaSourceChanged;
+
+  @override
+  bool get pageAutoPlay => widget.autoPlay;
+
+  @override
   ValueChanged<bool>? get pageNavbarToggle => null;
 
   @override
@@ -511,6 +521,7 @@ class _QuickLookDetailContentState extends State<QuickLookDetailContent>
     final prefLimit = widget.prefs.get(UserPreferences.detailButtonsMaxVisible);
     final buttons = DetailActionButtons(
       key: actionsKey,
+      controller: pageActions,
       viewModel: _vm,
       itemId: _vm.item?.id,
       selectedMediaSourceId: widget.selectedMediaSourceId,
@@ -522,7 +533,6 @@ class _QuickLookDetailContentState extends State<QuickLookDetailContent>
         _enter(target);
         return KeyEventResult.handled;
       },
-      autoPlay: widget.autoPlay,
       modernStyle: true,
       fullWidthPrimary: !landscape,
       overflowAsMenu: true,

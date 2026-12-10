@@ -1071,7 +1071,8 @@ void main() {
     expect(find.text('Overview 2.2'), findsWidgets);
     expect(find.text('Remember my name.'), findsOneWidget);
 
-    // Closed, then the still of E1: it plays through a strip off screen.
+    // Closed, then the still of E1: it plays through its own actions, with
+    // no strip of its own.
     Navigator.of(tester.element(find.byType(MarqueeEpisodeSheet))).pop();
     await tester.pumpAndSettle(const Duration(milliseconds: 100));
     final playback = GetIt.instance<PlaybackManager>();
@@ -1084,7 +1085,7 @@ void main() {
     await tester.pump();
     itemsApi.pending['ep-2-1']!.complete(episode(2, 1));
     await tester.pump(const Duration(milliseconds: 600));
-    expect(strips.evaluate().length, before + 1);
+    expect(strips.evaluate().length, before);
     verify(playback.beginPlaybackPreparation).called(1);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));

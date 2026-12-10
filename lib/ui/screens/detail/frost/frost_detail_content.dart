@@ -223,6 +223,16 @@ class _FrostDetailContentState extends State<FrostDetailContent>
   UserPreferences get pagePrefs => widget.prefs;
 
   @override
+  String? get pageSelectedMediaSourceId => widget.selectedMediaSourceId;
+
+  @override
+  ValueChanged<String?> get pageOnSelectedMediaSourceChanged =>
+      widget.onSelectedMediaSourceChanged;
+
+  @override
+  bool get pageAutoPlay => widget.autoPlay;
+
+  @override
   ValueChanged<bool>? get pageNavbarToggle => null;
 
   @override
@@ -908,6 +918,7 @@ class _FrostDetailContentState extends State<FrostDetailContent>
     final cap = phone ? 5 : 6;
     return DetailActionButtons(
       key: actionsKey,
+      controller: pageActions,
       viewModel: _vm,
       itemId: _vm.item?.id,
       selectedMediaSourceId: widget.selectedMediaSourceId,
@@ -919,7 +930,6 @@ class _FrostDetailContentState extends State<FrostDetailContent>
         _enter(target);
         return KeyEventResult.handled;
       },
-      autoPlay: widget.autoPlay,
       modernStyle: true,
       frosted: true,
       fullWidthPrimary: phone,
@@ -935,17 +945,9 @@ class _FrostDetailContentState extends State<FrostDetailContent>
     );
   }
 
-  /// The audio, subtitle and version pickers, which the button row owns.
-  List<DetailTrackChoice> _trackChoices(AppLocalizations l10n) {
-    final actions = actionsKey.currentState;
-    if (actions == null && !_vm.isSeerrOnly) {
-      // The button row holds the tracks, so they show a frame after it.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && actionsKey.currentState != null) setState(() {});
-      });
-    }
-    return actions?.trackChoices(l10n) ?? const [];
-  }
+  /// The audio, subtitle and version pickers.
+  List<DetailTrackChoice> _trackChoices(AppLocalizations l10n) =>
+      pageActions.trackChoices(l10n);
 
   /// Placed from the stage's edges rather than at fixed sizes, so it can take
   /// the room's shape.
@@ -1664,7 +1666,7 @@ class _FrostDetailContentState extends State<FrostDetailContent>
     return _FrostFocus(
       focusNode: node,
       onFocusChange: (focused) => _remember(_Tab.overview, node, focused),
-      onSelect: () => actionsKey.currentState?.openTrackPicker(choice.kind),
+      onSelect: () => pageActions.openTrackPicker(choice.kind),
       onLeft: () {
         if (hasText) {
           _node(_Tab.overview, 'text').requestFocus();
@@ -2959,7 +2961,7 @@ class _FrostDetailContentState extends State<FrostDetailContent>
                 for (final (index, choice) in choices.indexed)
                   InkWell(
                     onTap: () =>
-                        actionsKey.currentState?.openTrackPicker(choice.kind),
+                        pageActions.openTrackPicker(choice.kind),
                     child: Padding(
                       padding: const EdgeInsets.only(left: 14),
                       child: Row(

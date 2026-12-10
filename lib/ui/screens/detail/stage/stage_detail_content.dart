@@ -81,6 +81,16 @@ class _StageDetailContentState extends State<StageDetailContent>
   UserPreferences get pagePrefs => widget.prefs;
 
   @override
+  String? get pageSelectedMediaSourceId => widget.selectedMediaSourceId;
+
+  @override
+  ValueChanged<String?> get pageOnSelectedMediaSourceChanged =>
+      widget.onSelectedMediaSourceChanged;
+
+  @override
+  bool get pageAutoPlay => widget.autoPlay;
+
+  @override
   ValueChanged<bool>? get pageNavbarToggle => widget.onToggleNavbar;
 
   /// Up from a circle goes to the button above it. Up from Play goes to the
@@ -440,6 +450,7 @@ class _StageDetailContentState extends State<StageDetailContent>
 
     final buttons = DetailActionButtons(
       key: actionsKey,
+      controller: pageActions,
       viewModel: _vm,
       itemId: _vm.item?.id,
       selectedMediaSourceId: widget.selectedMediaSourceId,
@@ -464,7 +475,6 @@ class _StageDetailContentState extends State<StageDetailContent>
       onArrowRightAtEnd: landscape && _beside.isNotEmpty
           ? () => _go(_besideStops.firstOrNull)
           : null,
-      autoPlay: widget.autoPlay,
       modernStyle: true,
       fullWidthPrimary: true,
       rowMaxWidth: landscape ? columnWidth : null,

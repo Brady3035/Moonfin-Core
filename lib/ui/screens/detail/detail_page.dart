@@ -85,6 +85,13 @@ mixin DetailPage<T extends StatefulWidget> on State<T> {
   ItemDetailViewModel get pageViewModel;
   UserPreferences get pagePrefs;
 
+  /// The version picked for the page's item, and where picking one goes.
+  String? get pageSelectedMediaSourceId;
+  ValueChanged<String?> get pageOnSelectedMediaSourceChanged;
+
+  /// Whether the page should start playing its item once it has loaded.
+  bool get pageAutoPlay;
+
   /// Hides the toolbar once the page scrolls past the top, so it never sits
   /// over the rows the viewer moved down to.
   ValueChanged<bool>? get pageNavbarToggle;
@@ -100,7 +107,19 @@ mixin DetailPage<T extends StatefulWidget> on State<T> {
   final _nodes = <String, FocusNode>{};
   bool _navbarShown = true;
 
+  /// Marks the button row, so focus can tell when it is inside it.
   final actionsKey = GlobalKey<DetailActionButtonsState>();
+
+  /// The page item's actions, shared by its button row and track chips.
+  late final DetailActionController pageActions = DetailActionController(
+    DetailActionStateHost(
+      this,
+      viewModel: pageViewModel,
+      readItemId: () => pageViewModel.item?.id,
+      readSelectedMediaSourceId: () => pageSelectedMediaSourceId,
+      onSourceChanged: (id) => pageOnSelectedMediaSourceChanged(id),
+    ),
+  );
 
   // Every button in the row sends Up here. Where it should go depends on
   // which button it came from, which the row doesn't say, so the page keeps
@@ -140,10 +159,26 @@ mixin DetailPage<T extends StatefulWidget> on State<T> {
     super.initState();
     pageScroll.addListener(_onScroll);
     FocusManager.instance.addListener(_trackActionFocus);
+    pageActions
+      ..addListener(_onPageActionsChanged)
+      ..attach(autoPlay: pageAutoPlay);
+  }
+
+  @override
+  void didUpdateWidget(covariant T oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    pageActions.hostUpdated(autoPlay: pageAutoPlay);
+  }
+
+  void _onPageActionsChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    pageActions
+      ..removeListener(_onPageActionsChanged)
+      ..dispose();
     FocusManager.instance.removeListener(_trackActionFocus);
     actionsUpProxy.dispose();
     pageScroll.dispose();
@@ -185,27 +220,21 @@ mixin DetailPage<T extends StatefulWidget> on State<T> {
     NavigationLayout.focusNavbarNotifier.value?.call();
   }
 
-  /// The audio, subtitle and version pickers. The button row holds their
-  /// state, so they show up a frame after it does.
+  /// The audio, subtitle and version pickers.
   DetailPageSection? tracksSection(
     AppLocalizations l10n, {
     VoidCallback? onLeftEdge,
     bool shareRow = false,
   }) {
-    final choices = actionsKey.currentState?.trackChoices(l10n);
-    if (choices == null && !pageViewModel.isSeerrOnly) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && actionsKey.currentState != null) setState(() {});
-      });
-    }
-    if (choices == null || choices.isEmpty) return null;
+    final choices = pageActions.trackChoices(l10n);
+    if (choices.isEmpty) return null;
     final node = pageNode('tracks');
     return DetailPageSection(
       node: node,
       child: StageTrackChips(
         choices: choices,
         firstFocusNode: node,
-        onOpen: (kind) => actionsKey.currentState?.openTrackPicker(kind),
+        onOpen: pageActions.openTrackPicker,
         onNavigateUp: () => moveUp(node),
         onNavigateDown: () => moveDown(node),
         onLeftEdge: onLeftEdge,

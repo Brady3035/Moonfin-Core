@@ -1,5 +1,3 @@
-part of '../item_detail_screen.dart';
-
 /// Pure layout-capacity and cap-resolution helpers for detail action rows.
 ///
 /// Kept free of widget/state dependencies so capacity math is tested directly

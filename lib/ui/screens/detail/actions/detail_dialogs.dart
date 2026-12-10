@@ -1,7 +1,110 @@
-part of '../item_detail_screen.dart';
+part of 'detail_action_controller.dart';
+
+const _destructiveRed = Color(0xFFD32F2F);
+const _destructiveRedDim = Color(0xFFB71C1C);
+
+String _deleteFailureMessage(
+  AppLocalizations l10n,
+  DeleteItemFailure failure, {
+  required bool isPlaylist,
+}) {
+  // Lacking the Jellyfin delete permission is the usual reason this fails, so
+  // it gets its own string.
+  if (failure.statusCode == 401 || failure.statusCode == 403) {
+    return l10n.requestErrorPermission;
+  }
+  final detail = failure.detail;
+  if (detail == null || detail.isEmpty) {
+    return isPlaylist ? l10n.failedToDeletePlaylist : l10n.failedToDeleteItem;
+  }
+  return l10n.failedToDeleteItemWithError(detail);
+}
+
+/// Runs the delete once the caller has navigated away, so the result comes
+/// back through the root navigator rather than the disposed detail screen.
+void deleteItemInBackground(
+  ItemDetailViewModel viewModel, {
+  required bool isPlaylist,
+}) {
+  unawaited(
+    viewModel.deleteItem().then((failure) {
+      // Ask for the refresh before looking for a context, otherwise a missing
+      // navigator would also skip the refresh.
+      if (failure == null) {
+        homeRefreshBus.requestNowOrAfterNavigation();
+      }
+
+      final activeContext =
+          appRouter.routerDelegate.navigatorKey.currentContext;
+      if (activeContext == null || !activeContext.mounted) return;
+      final l10n = AppLocalizations.of(activeContext);
+
+      ScaffoldMessenger.of(activeContext).showSnackBar(
+        failure == null
+            ? SnackBar(content: Text(l10n.itemDeleted))
+            : SnackBar(
+                content: Text(
+                  _deleteFailureMessage(l10n, failure, isPlaylist: isPlaylist),
+                ),
+                backgroundColor: _destructiveRed,
+              ),
+      );
+    }),
+  );
+}
+
+/// For a Live TV recording other users also own, asks the shared warning
+/// instead of the generic delete confirmation. Null when it isn't a shared
+/// recording, so the caller shows today's confirmation. Any item is asked
+/// about, since a finished recording comes back as an Episode, Movie or Video;
+/// the plugin only names owners for recordings.
+Future<bool?> confirmSharedRecordingDelete(
+  BuildContext context,
+  AggregatedItem item,
+) async {
+  if (item.isFolder || item.type == 'Playlist') return null;
+  if (!ownersCoverServer(item.serverId)) return null;
+  final others = await freshOtherOwners(OwnedKind.item, item.id);
+  if (others.isEmpty || !context.mounted) return null;
+  return confirmSharedDelete(context, others);
+}
+
+Future<bool> showDeleteConfirmationDialog(
+  BuildContext context, {
+  required String title,
+  required String message,
+}) async {
+  final confirmed = await showFocusRestoringDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog.adaptive(
+      backgroundColor: const Color(0xFF171717),
+      title: Text(title, style: const TextStyle(color: Colors.white)),
+      content: Text(message, style: const TextStyle(color: Colors.white70)),
+      actions: [
+        adaptiveDialogAction(
+          onPressed: () => Navigator.pop(ctx, false),
+          focusRingColor: AppColorScheme.accent,
+          child: Text(AppLocalizations.of(ctx).cancel),
+        ),
+        adaptiveDialogAction(
+          onPressed: () => Navigator.pop(ctx, true),
+          isDestructive: true,
+          backgroundColor: _destructiveRedDim,
+          focusedBackgroundColor: _destructiveRed,
+          child: Text(
+            AppLocalizations.of(ctx).delete,
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  return confirmed == true;
+}
 
 mixin _DetailDialogs on _DetailActionCore {
-  PersonalRatingStyle _personalRatingStyle() {
+  PersonalRatingStyle personalRatingStyle() {
     final style = GetIt.instance<UserPreferences>().get(
       UserPreferences.personalRatingStyle,
     );
@@ -10,37 +113,37 @@ mixin _DetailDialogs on _DetailActionCore {
         : PersonalRatingStyle.thumbs;
   }
 
-  int _personalRatingIntervals() =>
-      _personalRatingStyle() != PersonalRatingStyle.thumbs &&
+  int personalRatingIntervals() =>
+      personalRatingStyle() != PersonalRatingStyle.thumbs &&
           viewModel.supportsFractionalRatings
       ? GetIt.instance<UserPreferences>().get(
           UserPreferences.personalRatingIntervals,
         )
       : defaultPersonalRatingIntervals;
 
-  bool? _displayRatingLikes(AggregatedItem item) =>
+  bool? displayRatingLikes(AggregatedItem item) =>
       item.personalRatingLikes ??
       (item.personalRating == null
           ? null
           : item.personalRating! >= AggregatedItem.likedRatingThreshold);
 
-  String _personalRatingActionLabel(
+  String personalRatingActionLabel(
     AppLocalizations l10n,
     AggregatedItem item,
   ) {
     final rating = item.personalRating;
-    switch (_personalRatingStyle()) {
+    switch (personalRatingStyle()) {
       case PersonalRatingStyle.thumbs:
         // A thumb rating only stores Likes on the server, so the numeric
         // rating alone can't say whether this item was rated.
-        final likes = _displayRatingLikes(item);
+        final likes = displayRatingLikes(item);
         if (likes == null) return l10n.rate;
         return likes ? l10n.like : l10n.dislike;
       case PersonalRatingStyle.stars:
         if (rating == null) return l10n.rate;
         return formatPersonalStarActionLabel(
           rating,
-          _personalRatingIntervals(),
+          personalRatingIntervals(),
           l10n.personalRatingOutOfFive('0'),
         );
       case PersonalRatingStyle.numeric:
@@ -48,22 +151,22 @@ mixin _DetailDialogs on _DetailActionCore {
     }
   }
 
-  Future<void> _showPersonalRatingDialog(BuildContext context) {
+  Future<void> showPersonalRatingDialog(BuildContext context) {
     final item = viewModel.item;
     if (item == null) return Future.value();
     return PersonalRatingDialog.show(
       context,
-      style: _personalRatingStyle(),
-      intervals: _personalRatingIntervals(),
+      style: personalRatingStyle(),
+      intervals: personalRatingIntervals(),
       rating: item.personalRating,
-      likes: _displayRatingLikes(item),
+      likes: displayRatingLikes(item),
       onSetThumbRating: viewModel.setThumbRating,
       onSetNumericRating: viewModel.setNumericRating,
       onClearRating: viewModel.clearRating,
     );
   }
 
-  Set<DetailAdminAction> _adminActionsFor(AggregatedItem item) =>
+  Set<DetailAdminAction> adminActionsFor(AggregatedItem item) =>
       detailAdminActions(
         isAdministrator:
             GetIt.instance<UserRepository>().currentUser?.isAdministrator ??
@@ -86,9 +189,9 @@ mixin _DetailDialogs on _DetailActionCore {
     }
   }
 
-  void _showAdminDialog(BuildContext context, AggregatedItem item) {
+  void showAdminDialog(BuildContext context, AggregatedItem item) {
     final l10n = AppLocalizations.of(context);
-    final actions = _adminActionsFor(item);
+    final actions = adminActionsFor(item);
     showDialog(
       context: context,
       builder: (dialogCtx) {
@@ -322,9 +425,9 @@ mixin _DetailDialogs on _DetailActionCore {
   ) async {
     final l10n = AppLocalizations.of(context);
     final confirmed =
-        await _confirmSharedRecordingDelete(context, item) ??
+        await confirmSharedRecordingDelete(context, item) ??
         (context.mounted
-            ? await _showDeleteConfirmationDialog(
+            ? await showDeleteConfirmationDialog(
                 context,
                 title: l10n.deleteItem,
                 message: l10n.deleteConfirmMessage(item.name),
@@ -333,6 +436,6 @@ mixin _DetailDialogs on _DetailActionCore {
     if (!confirmed) return;
 
     appRouter.go(Destinations.home);
-    _deleteItemInBackground(viewModel, isPlaylist: false);
+    deleteItemInBackground(viewModel, isPlaylist: false);
   }
 }

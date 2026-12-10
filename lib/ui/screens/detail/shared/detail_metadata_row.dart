@@ -1,4 +1,17 @@
-part of '../item_detail_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:get_it/get_it.dart';
+import 'package:moonfin_design/moonfin_design.dart';
+
+import '../../../../data/models/aggregated_item.dart';
+import '../../../../data/models/upcoming_episode_info.dart';
+import '../../../../data/viewmodels/seerr_media_detail_view_model.dart';
+import '../../../../preference/user_preferences.dart';
+import '../../../widgets/seerr/seerr_status_pill.dart';
+import '../../../widgets/status_pill.dart';
+import '../detail_layout_metrics.dart';
+import '../upcoming_episode_badge.dart';
+import 'detail_media_helpers.dart';
+import 'detail_metadata_resolver.dart';
 
 class DetailMetadataRow extends StatelessWidget {
   final AggregatedItem item;
@@ -87,7 +100,7 @@ class DetailMetadataRow extends StatelessWidget {
             ' \u2022 ',
             style: theme.textTheme.bodySmall?.copyWith(
               color: AppColorScheme.onBackground.withValues(alpha: 0.6),
-              shadows: _textShadows,
+              shadows: detailTextShadows,
             ),
           ),
         );
@@ -96,7 +109,7 @@ class DetailMetadataRow extends StatelessWidget {
 
     final badges = tech?.badges ?? const <String>[];
 
-    final center = centered || !_useDesktopDetailLayout(context);
+    final center = centered || !useDesktopDetailLayout(context);
 
     return Column(
       crossAxisAlignment: center
@@ -134,7 +147,7 @@ class DetailMetadataRow extends StatelessWidget {
       style: theme.textTheme.bodySmall?.copyWith(
         color: AppColorScheme.onSurface,
         fontWeight: FontWeight.w700,
-        shadows: _textShadows,
+        shadows: detailTextShadows,
       ),
     );
   }
@@ -157,7 +170,7 @@ class DetailMetadataRow extends StatelessWidget {
         label,
         style: theme.textTheme.labelSmall?.copyWith(
           color: AppColorScheme.onSurface,
-          shadows: _textShadows,
+          shadows: detailTextShadows,
         ),
       ),
     );

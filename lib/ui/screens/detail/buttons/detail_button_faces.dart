@@ -1,6 +1,37 @@
-part of '../item_detail_screen.dart';
+import 'dart:async';
 
-class _PersonalRatingActionIcon extends StatelessWidget {
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:get_it/get_it.dart';
+import 'package:moonfin_design/moonfin_design.dart';
+
+import '../../../../preference/preference_constants.dart';
+import '../../../../preference/user_preferences.dart';
+import '../../../../util/focus/dpad_keys.dart';
+import '../../../../util/focus/input_mode_tracker.dart';
+import '../../../../util/personal_rating_intervals.dart';
+import '../../../mixins/focus_state_mixin.dart';
+import '../../../widgets/adaptive/sf_symbol.dart';
+import '../../../widgets/marquee_text.dart';
+import '../detail_layout_metrics.dart';
+import '../marquee/marquee_ticket.dart';
+import '../shared/detail_focus_helpers.dart';
+import 'detail_button_style.dart';
+
+/// Marks a widget subtree as a detail action button row so
+/// [DetailActionButton]'s horizontal focus guard can detect whether D-pad
+/// traversal stayed inside the action row without depending on the row's
+/// concrete widget class.
+class DetailActionRowScope extends StatelessWidget {
+  final Widget child;
+
+  const DetailActionRowScope({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) => child;
+}
+
+class PersonalRatingActionIcon extends StatelessWidget {
   final PersonalRatingStyle style;
   final int intervals;
   final double? rating;
@@ -8,7 +39,8 @@ class _PersonalRatingActionIcon extends StatelessWidget {
   final double size;
   final Color color;
 
-  const _PersonalRatingActionIcon({
+  const PersonalRatingActionIcon({
+    super.key,
     required this.style,
     required this.intervals,
     required this.rating,
@@ -310,7 +342,7 @@ class _FrostedButtonFaceState extends State<_FrostedButtonFace> {
   }
 }
 
-class _DetailActionButton extends StatefulWidget {
+class DetailActionButton extends StatefulWidget {
   final DetailButtonStyle style;
   final String label;
   final IconData? icon;
@@ -333,7 +365,8 @@ class _DetailActionButton extends StatefulWidget {
   /// primary Play pill; secondary buttons render as circular icon buttons.
   final bool isPrimary;
 
-  const _DetailActionButton({
+  const DetailActionButton({
+    super.key,
     this.style = DetailButtonStyle.classicTile,
     required this.label,
     this.icon,
@@ -355,10 +388,10 @@ class _DetailActionButton extends StatefulWidget {
   });
 
   @override
-  State<_DetailActionButton> createState() => _DetailActionButtonState();
+  State<DetailActionButton> createState() => _DetailActionButtonState();
 }
 
-class _DetailActionButtonState extends State<_DetailActionButton>
+class _DetailActionButtonState extends State<DetailActionButton>
     with FocusStateMixin {
   Timer? _longPressTimer;
   bool _longPressFired = false;
@@ -416,7 +449,7 @@ class _DetailActionButtonState extends State<_DetailActionButton>
     // would wrap to the next, out from under the pointer, then shrink and wrap
     // back.
     final isExpanded = labeledPlay || (focusShown && !labelUnder);
-    final scale = _modernButtonScale(context);
+    final scale = detailModernButtonScale(context);
     final double height = widget.isPrimary
         ? (isMobile ? 50.0 : 54.0 * scale)
         : (isMobile ? 48.0 : 52.0 * scale);
@@ -730,9 +763,7 @@ class _DetailActionButtonState extends State<_DetailActionButton>
       final primary = FocusManager.instance.primaryFocus;
       final inActionButtons =
           primary?.context
-                  ?.findAncestorWidgetOfExactType<DetailActionBar>() !=
-              null ||
-          primary?.context?.findAncestorWidgetOfExactType<_AlbumActions>() !=
+                  ?.findAncestorWidgetOfExactType<DetailActionRowScope>() !=
               null;
       if (!inActionButtons) {
         if (forward) {
@@ -747,8 +778,8 @@ class _DetailActionButtonState extends State<_DetailActionButton>
 
   @override
   Widget build(BuildContext context) {
-    final isMobile = _isCompact(context);
-    final desktopScale = _desktopUiScale();
+    final isMobile = detailIsCompact(context);
+    final desktopScale = detailDesktopScale();
     final accentTitles = AppColorScheme.accentTitles;
     final outlinePanels = AppColorScheme.outlinePanels;
     final focusColor = Color(

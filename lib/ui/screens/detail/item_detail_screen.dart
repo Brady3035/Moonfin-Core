@@ -1,16 +1,11 @@
 import 'dart:async';
 
-import '../../theme/focus_foreground.dart';
 import '../../widgets/baked_gradient.dart';
 import '../../widgets/bounded_network_image.dart';
 import '../../widgets/offline_aware_image.dart';
 import '../../widgets/anime_marker_badge.dart';
 import '../../widgets/poster_badges.dart';
 import '../../../data/repositories/anime_marker_repository.dart';
-import '../../widgets/identify_dialog.dart';
-import '../../widgets/media_badge.dart';
-import '../admin/admin_nav.dart' show adminServerSupported;
-import 'detail_admin_actions.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -24,45 +19,29 @@ import 'package:server_core/server_core.dart';
 import '../../../data/models/aggregated_item.dart';
 import '../../../data/repositories/item_mutation_repository.dart';
 import '../../../data/repositories/mdblist_repository.dart';
-import '../../../data/repositories/multi_server_repository.dart';
 import '../../../data/repositories/tmdb_repository.dart';
 import '../../../data/services/background_service.dart';
-import '../../../data/services/auto_download_service.dart';
 import '../../../data/services/download_service.dart';
-import '../../../data/utils/video_range_label.dart';
-import '../../../data/utils/merged_copies.dart';
-import '../../widgets/merged_copy_picker.dart';
-import '../../../data/models/download_quality.dart';
 import '../../../data/database/offline_database.dart';
 import '../../../data/models/lyrics.dart';
 import '../../../data/repositories/offline_repository.dart';
 import '../../../data/services/media_server_client_factory.dart';
-import '../../../data/services/book_reader_service.dart';
 import '../../../data/services/theme_music_service.dart';
-import '../../../data/services/youtube_stream_resolver.dart';
 import '../../../data/viewmodels/item_detail_view_model.dart';
-import '../../../data/viewmodels/seerr_media_detail_view_model.dart';
 import '../../../data/services/incomplete_recordings_service.dart';
 import '../../../data/services/plugin_sync_service.dart';
 import '../../navigation/route_lifecycle_observer.dart';
-import '../../navigation/home_refresh_bus.dart';
 import '../../navigation/app_router.dart';
 import '../../navigation/playback_launcher.dart';
-import 'detail_buttons.dart';
-import '../../../data/models/upcoming_episode_info.dart';
-import '../../../preference/detail_metadata_layout.dart';
 import '../../../preference/detail_section_layout.dart';
-import 'upcoming_episode_badge.dart';
 import 'detail_episode_images.dart';
 import 'kids/kids_detail_content.dart';
 import 'minimalist/minimalist_detail_content.dart';
 import 'nouveau/nouveau_detail_content.dart';
-import 'nouveau/hero/nouveau_action_buttons.dart';
 import 'modern/modern_detail_content.dart';
 import 'spotlight/spotlight_detail_content.dart';
 import 'frost/frost_detail_content.dart';
 import 'marquee/marquee_detail_content.dart';
-import 'marquee/marquee_ticket.dart';
 import 'premiere/premiere_detail_content.dart';
 import 'quick_look/quick_look_detail_content.dart';
 import 'stage/stage_detail_content.dart';
@@ -76,120 +55,91 @@ import '../../../l10n/app_localizations.dart';
 import '../../util/error_message.dart';
 import '../../widgets/quick_return_wrapper.dart';
 import '../../widgets/detail_reviews.dart';
-import '../../widgets/trailer_picker.dart';
-import '../../widgets/progress_snack_bar.dart';
-import '../../../util/remote_subtitle_labels.dart';
-import '../../../util/subtitle_appearance_schedule.dart';
 import '../../../preference/preference_constants.dart';
 import '../../../preference/user_preferences.dart';
 import '../../../preference/seerr_preferences.dart';
 import '../../../ui/mixins/focus_state_mixin.dart';
-import '../../../auth/repositories/user_repository.dart';
 import '../../../util/focus/key_event_utils.dart';
-import '../../../util/clock_format.dart';
-import '../../../util/date_format_util.dart';
 import '../../../util/overview_text.dart';
-import '../../../util/personal_rating_intervals.dart';
 import '../../../util/seerr_credits.dart';
 import '../../navigation/destinations.dart';
 import '../../widgets/adaptive/adaptive_dialog.dart';
 import '../../widgets/adaptive/sf_symbol.dart';
-import '../../widgets/book/book_navigation.dart';
 import '../../widgets/settings/settings_panel.dart';
 import '../../widgets/add_to_playlist_dialog.dart';
 import '../../widgets/logo_view.dart';
 import '../../widgets/media_card.dart';
-import '../../widgets/marquee_text.dart';
-import '../../widgets/seerr/seerr_cancel_request_dialog.dart';
-import '../../widgets/seerr/seerr_different_release_dialog.dart';
 import '../../widgets/seerr/seerr_collection_banner.dart';
 import '../../widgets/seerr/seerr_image_urls.dart';
 import '../../widgets/seerr/seerr_item_chips.dart';
-import '../../../util/playback_time_label.dart';
-import '../../widgets/separated_wrap.dart';
 import '../../widgets/seerr/seerr_item_status.dart';
-import '../../widgets/seerr/seerr_manage_requests_sheet.dart';
-import '../../widgets/seerr/seerr_report_issue_dialog.dart';
-import '../../widgets/silo_report_issue_dialog.dart';
-import '../../widgets/seerr/seerr_request_action.dart';
 import '../../widgets/seerr/seerr_request_dialog.dart';
 import '../../widgets/seerr/seerr_stats_card.dart';
 import '../../widgets/seerr/seerr_streaming_row.dart';
 import '../../widgets/seerr/seerr_status_dot.dart';
-import '../../widgets/seerr/seerr_status_pill.dart';
-import '../../widgets/status_pill.dart';
-import '../../widgets/change_artwork_dialog.dart';
 import '../../widgets/navigation_layout.dart';
 import '../../widgets/bottom_nav/bottom_navbar.dart';
 import '../../widgets/horizontal_scroll_section.dart';
 import '../../widgets/rating_display.dart';
-import '../../widgets/personal_rating_dialog.dart';
 import '../../widgets/track_action_dialog.dart';
-import '../../widgets/track_selector_dialog.dart';
-import '../../widgets/remote_play_to_session_dialog.dart';
 import '../../widgets/fullscreen_backdrop_switcher.dart';
 import '../../widgets/seerr_icons.dart';
 import '../../widgets/focus/can_claim_initial_focus.dart';
 import '../../widgets/focus/context_action.dart';
 import '../../widgets/focus/context_menu_sheet.dart';
 import '../../widgets/live_tv/incomplete_recording.dart';
-import '../../widgets/live_tv/shared_recording_warning.dart';
-import '../../../data/services/recording_owners_service.dart';
-import '../../widgets/focus/dpad_list_tile.dart';
-import '../../widgets/focus/focusable_button.dart';
-import '../../widgets/focus/menu_action_row.dart';
 import '../../widgets/focus/request_initial_focus.dart';
 import '../../widgets/overlay_sheet.dart';
-import '../../../playback/external_player_policy.dart';
-import '../../../playback/hdr_stream_capability.dart';
-import '../../../playback/known_defects.dart';
-import '../../../playback/media3_player_backend.dart';
-import '../../../playback/server_shuffle_queue.dart';
-import '../../../syncplay/syncplay_manager.dart';
-import '../../../watch_party/silo_watch_party_manager.dart';
-import '../livetv/recording_from_start.dart';
-import '../watch_party/silo_watch_party_screen.dart';
-import '../watch_party/watch_together_route.dart';
-import '../../../util/audio_labels.dart';
-import '../../../util/detail_trailer.dart';
 import '../../../util/download_utils.dart';
-import '../../../util/episode_playability.dart';
 import '../../../util/item_watch_state.dart';
 import '../../../util/season_queue_context.dart';
 import '../../../util/focus/dpad_keys.dart';
-import '../../../util/focus/input_mode_tracker.dart';
-import '../../../util/language_matching.dart';
-import '../../../util/media_source_summary.dart';
-import '../../../util/subtitle_track_logic.dart';
-import '../../../util/audio_track_logic.dart';
 import '../../../util/artwork_request_size.dart';
 import '../../../util/platform_detection.dart';
-import '../../../util/direct_play_reasons_formatter.dart';
 import '../../../util/original_title.dart';
-import '../../../util/signed_in_server_features.dart';
 import '../../../util/wheel_scroll_controller.dart';
+import 'actions/detail_action_controller.dart';
+import 'actions/detail_action_host.dart';
+import 'buttons/detail_action_bar.dart';
+import 'buttons/detail_button_faces.dart';
 import 'detail_hold.dart';
 import 'detail_layout_metrics.dart';
+import 'person/person_display_settings_dialog.dart';
 import 'play_item_on_screen.dart';
+import 'shared/detail_focus_helpers.dart';
+import 'shared/detail_media_helpers.dart';
+import 'shared/detail_metadata_row.dart';
+import 'shared/detail_navigator.dart';
+import 'shared/detail_overview.dart';
+import 'shared/detail_poster_image.dart';
+import 'shared/detail_section_catalog.dart';
+import 'shared/detail_title_header.dart';
 
-part 'actions/detail_action_controller.dart';
-part 'actions/detail_action_host.dart';
-part 'actions/detail_dialogs.dart';
-part 'actions/detail_download_buttons.dart';
-part 'actions/detail_playback_launcher.dart';
-part 'actions/detail_track_and_server_actions.dart';
+export 'actions/detail_action_controller.dart';
+export 'actions/detail_action_host.dart';
+export 'buttons/detail_action_bar.dart';
+export 'buttons/detail_action_item.dart';
+export 'buttons/detail_button_capacity.dart';
+export 'buttons/detail_button_faces.dart';
+export 'buttons/detail_button_style.dart';
+export 'buttons/horizontal_action_row.dart';
+export 'person/person_display_settings_dialog.dart';
+export 'shared/detail_backdrop.dart';
+export 'shared/detail_direct_play_diagnostics.dart';
+export 'shared/detail_focus_helpers.dart';
+export 'shared/detail_media_helpers.dart';
+export 'shared/detail_metadata_resolver.dart';
+export 'shared/detail_metadata_row.dart';
+export 'shared/detail_navigator.dart';
+export 'shared/detail_overview.dart';
+export 'shared/detail_poster_image.dart';
+export 'shared/detail_section_catalog.dart';
+export 'shared/detail_title_header.dart';
+
 part 'book/book_author_detail_screen.dart';
-part 'buttons/detail_action_bar.dart';
-part 'buttons/detail_action_item.dart';
-part 'buttons/detail_button_capacity.dart';
-part 'buttons/detail_button_faces.dart';
-part 'buttons/detail_button_style.dart';
-part 'buttons/detail_overflow_menu.dart';
-part 'buttons/horizontal_action_row.dart';
 part 'classic/classic_detail_content.dart';
 part 'music/artist_album_headers.dart';
 part 'music/detail_track_list.dart';
-part 'person/person_display_settings_dialog.dart';
 part 'person/person_filmography_rows.dart';
 part 'person/person_header.dart';
 part 'sections/detail_cast_row.dart';
@@ -203,19 +153,8 @@ part 'sections/detail_seasons_row.dart';
 part 'sections/detail_section_header.dart';
 part 'sections/detail_seerr_actions.dart';
 part 'sections/detail_similar_row.dart';
-part 'shared/detail_backdrop.dart';
-part 'shared/detail_direct_play_diagnostics.dart';
-part 'shared/detail_focus_helpers.dart';
-part 'shared/detail_media_helpers.dart';
-part 'shared/detail_metadata_resolver.dart';
-part 'shared/detail_metadata_row.dart';
-part 'shared/detail_navigator.dart';
-part 'shared/detail_overview.dart';
-part 'shared/detail_poster_image.dart';
-part 'shared/detail_section_catalog.dart';
-part 'shared/detail_title_header.dart';
 
-const _textShadows = [Shadow(blurRadius: 4, color: Colors.black54)];
+const _textShadows = detailTextShadows;
 
 bool _isCompact(BuildContext context) => detailIsCompact(context);
 
@@ -228,132 +167,6 @@ double _desktopUiScale({UserPreferences? prefs}) =>
 /// How far below its top edge every row starts its cards, so each section's
 /// title sits the same distance from the row under it.
 const double _kDetailRowTopInset = 4.0;
-
-/// The UI scale the modern buttons are drawn at. A compact layout keeps its
-/// fixed sizes like the rest of the screen does.
-double _modernButtonScale(BuildContext context) =>
-    _isCompact(context) ? 1.0 : _desktopUiScale();
-
-const _destructiveRed = Color(0xFFD32F2F);
-const _destructiveRedDim = Color(0xFFB71C1C);
-
-/// Types a personal rating can attach to. The servers store user data per
-/// item, so a series, season and episode each carry their own rating with no
-/// propagation between them. People, photos and playlists stay out.
-const _ratableItemTypes = {
-  'Movie',
-  'Series',
-  'Season',
-  'Episode',
-  'Video',
-  'MusicVideo',
-  'MusicAlbum',
-  'MusicArtist',
-  'Audio',
-  'AudioBook',
-  'Book',
-  'BoxSet',
-};
-
-String _deleteFailureMessage(
-  AppLocalizations l10n,
-  DeleteItemFailure failure, {
-  required bool isPlaylist,
-}) {
-  // Lacking the Jellyfin delete permission is the usual reason this fails, so
-  // it gets its own string.
-  if (failure.statusCode == 401 || failure.statusCode == 403) {
-    return l10n.requestErrorPermission;
-  }
-  final detail = failure.detail;
-  if (detail == null || detail.isEmpty) {
-    return isPlaylist ? l10n.failedToDeletePlaylist : l10n.failedToDeleteItem;
-  }
-  return l10n.failedToDeleteItemWithError(detail);
-}
-
-/// Runs the delete once the caller has navigated away, so the result comes
-/// back through the root navigator rather than the disposed detail screen.
-void _deleteItemInBackground(
-  ItemDetailViewModel viewModel, {
-  required bool isPlaylist,
-}) {
-  unawaited(
-    viewModel.deleteItem().then((failure) {
-      // Ask for the refresh before looking for a context, otherwise a missing
-      // navigator would also skip the refresh.
-      if (failure == null) {
-        homeRefreshBus.requestNowOrAfterNavigation();
-      }
-
-      final activeContext =
-          appRouter.routerDelegate.navigatorKey.currentContext;
-      if (activeContext == null || !activeContext.mounted) return;
-      final l10n = AppLocalizations.of(activeContext);
-
-      ScaffoldMessenger.of(activeContext).showSnackBar(
-        failure == null
-            ? SnackBar(content: Text(l10n.itemDeleted))
-            : SnackBar(
-                content: Text(
-                  _deleteFailureMessage(l10n, failure, isPlaylist: isPlaylist),
-                ),
-                backgroundColor: _destructiveRed,
-              ),
-      );
-    }),
-  );
-}
-
-/// For a Live TV recording other users also own, asks the shared warning
-/// instead of the generic delete confirmation. Null when it isn't a shared
-/// recording, so the caller shows today's confirmation. Any item is asked
-/// about, since a finished recording comes back as an Episode, Movie or Video;
-/// the plugin only names owners for recordings.
-Future<bool?> _confirmSharedRecordingDelete(
-  BuildContext context,
-  AggregatedItem item,
-) async {
-  if (item.isFolder || item.type == 'Playlist') return null;
-  if (!ownersCoverServer(item.serverId)) return null;
-  final others = await freshOtherOwners(OwnedKind.item, item.id);
-  if (others.isEmpty || !context.mounted) return null;
-  return confirmSharedDelete(context, others);
-}
-
-Future<bool> _showDeleteConfirmationDialog(
-  BuildContext context, {
-  required String title,
-  required String message,
-}) async {
-  final confirmed = await showFocusRestoringDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog.adaptive(
-      backgroundColor: const Color(0xFF171717),
-      title: Text(title, style: const TextStyle(color: Colors.white)),
-      content: Text(message, style: const TextStyle(color: Colors.white70)),
-      actions: [
-        adaptiveDialogAction(
-          onPressed: () => Navigator.pop(ctx, false),
-          focusRingColor: AppColorScheme.accent,
-          child: Text(AppLocalizations.of(ctx).cancel),
-        ),
-        adaptiveDialogAction(
-          onPressed: () => Navigator.pop(ctx, true),
-          isDestructive: true,
-          backgroundColor: _destructiveRedDim,
-          focusedBackgroundColor: _destructiveRed,
-          child: Text(
-            AppLocalizations.of(ctx).delete,
-            style: const TextStyle(fontWeight: FontWeight.bold),
-          ),
-        ),
-      ],
-    ),
-  );
-
-  return confirmed == true;
-}
 
 class ItemDetailScreen extends StatefulWidget {
   final String itemId;
@@ -840,7 +653,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen>
                   left: 0,
                   right: 0,
                   height: 90,
-                  child: _NavbarRevealZone(onReveal: reveal),
+                  child: NavbarRevealZone(onReveal: reveal),
                 ),
                 if (position == NavbarPosition.left)
                   Positioned(
@@ -848,7 +661,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen>
                     left: 0,
                     bottom: 0,
                     width: 80,
-                    child: _NavbarRevealZone(onReveal: reveal),
+                    child: NavbarRevealZone(onReveal: reveal),
                   ),
               ],
             ],
@@ -879,7 +692,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen>
       onBackdropItemFocused: _onBackdropItemFocused,
       autoPlay: widget.autoPlay,
       onPlayFromChapter: (position) => unawaited(
-        _playDetailItemFromChapter(
+        playDetailItemFromChapter(
           context,
           _viewModel,
           _viewModel.item!,
@@ -909,7 +722,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen>
       onBackdropItemFocused: _onBackdropItemFocused,
       autoPlay: widget.autoPlay,
       onPlayFromChapter: (position) => unawaited(
-        _playDetailItemFromChapter(
+        playDetailItemFromChapter(
           context,
           _viewModel,
           _viewModel.item!,
@@ -1011,7 +824,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen>
                 onBackdropItemFocused: _onBackdropItemFocused,
                 autoPlay: widget.autoPlay,
                 onPlayFromChapter: (position) => unawaited(
-                  _playDetailItemFromChapter(
+                  playDetailItemFromChapter(
                     context,
                     _viewModel,
                     _viewModel.item!,
@@ -1146,7 +959,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen>
           onActionsExpandedChanged: (val) =>
               setState(() => _actionsExpanded = val),
           onPlayFromChapter: (position) => unawaited(
-            _playDetailItemFromChapter(
+            playDetailItemFromChapter(
               context,
               _viewModel,
               _viewModel.item!,
@@ -1194,25 +1007,3 @@ Widget classicDetailContentForTesting({
   onSelectedMediaSourceChanged: (_) {},
   initialFocusNode: initialFocusNode,
 );
-
-class _DolbyVisionPlayDecision {
-  final bool forceTranscode;
-  final DolbyVisionFallbackBehavior? rememberBehavior;
-
-  const _DolbyVisionPlayDecision({
-    required this.forceTranscode,
-    this.rememberBehavior,
-  });
-}
-
-class _AdvancedPlaybackOption {
-  final String label;
-  final IconData icon;
-  final VoidCallback onTap;
-
-  _AdvancedPlaybackOption({
-    required this.label,
-    required this.icon,
-    required this.onTap,
-  });
-}

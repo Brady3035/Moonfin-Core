@@ -1,4 +1,84 @@
-part of '../item_detail_screen.dart';
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:get_it/get_it.dart';
+import 'package:go_router/go_router.dart';
+import 'package:moonfin_design/moonfin_design.dart';
+
+import '../../../../auth/repositories/user_repository.dart';
+import '../../../../data/models/aggregated_item.dart';
+import '../../../../data/services/download_service.dart';
+import '../../../../data/services/plugin_sync_service.dart';
+import '../../../../data/utils/merged_copies.dart';
+import '../../../../data/viewmodels/item_detail_view_model.dart';
+import '../../../../data/viewmodels/seerr_media_detail_view_model.dart';
+import '../../../../l10n/app_localizations.dart';
+import '../../../../preference/preference_constants.dart';
+import '../../../../preference/seerr_preferences.dart';
+import '../../../../preference/user_preferences.dart';
+import '../../../../util/detail_trailer.dart';
+import '../../../../util/download_utils.dart';
+import '../../../../util/episode_playability.dart';
+import '../../../../util/focus/dpad_keys.dart';
+import '../../../../util/item_watch_state.dart';
+import '../../../../util/platform_detection.dart';
+import '../../../../util/signed_in_server_features.dart';
+import '../../../navigation/destinations.dart';
+import '../../../theme/focus_foreground.dart';
+import '../../../widgets/adaptive/sf_symbol.dart';
+import '../../../widgets/add_to_playlist_dialog.dart';
+import '../../../widgets/focus/can_claim_initial_focus.dart';
+import '../../../widgets/live_tv/incomplete_recording.dart';
+import '../../../widgets/merged_copy_picker.dart';
+import '../../../widgets/navigation_layout.dart';
+import '../../../widgets/overlay_sheet.dart';
+import '../../../widgets/seerr/seerr_cancel_request_dialog.dart';
+import '../../../widgets/seerr/seerr_different_release_dialog.dart';
+import '../../../widgets/seerr/seerr_item_status.dart';
+import '../../../widgets/seerr/seerr_manage_requests_sheet.dart';
+import '../../../widgets/seerr/seerr_report_issue_dialog.dart';
+import '../../../widgets/seerr/seerr_request_action.dart';
+import '../../../widgets/seerr/seerr_request_dialog.dart';
+import '../../../widgets/seerr_icons.dart';
+import '../../../widgets/settings/settings_panel.dart';
+import '../../../widgets/silo_report_issue_dialog.dart';
+import '../../../widgets/track_selector_dialog.dart';
+import '../actions/detail_action_controller.dart';
+import '../actions/detail_action_host.dart';
+import '../detail_buttons.dart';
+import '../detail_layout_metrics.dart';
+import '../nouveau/hero/nouveau_action_buttons.dart';
+import '../person/person_display_settings_dialog.dart';
+import '../person_links_row.dart';
+import '../shared/detail_media_helpers.dart';
+import '../shared/detail_navigator.dart';
+import '../shared/detail_overview.dart';
+import 'detail_action_item.dart';
+import 'detail_button_capacity.dart';
+import 'detail_button_faces.dart';
+import 'detail_button_style.dart';
+import 'horizontal_action_row.dart';
+
+part 'detail_overflow_menu.dart';
+
+/// Types a personal rating can attach to. The servers store user data per
+/// item, so a series, season and episode each carry their own rating with no
+/// propagation between them. People, photos and playlists stay out.
+const _ratableItemTypes = {
+  'Movie',
+  'Series',
+  'Season',
+  'Episode',
+  'Video',
+  'MusicVideo',
+  'MusicAlbum',
+  'MusicArtist',
+  'Audio',
+  'AudioBook',
+  'Book',
+  'BoxSet',
+};
 
 class DetailActionBar extends StatefulWidget {
   /// The actions this row draws, when its screen owns them. The screen then
@@ -418,7 +498,7 @@ class DetailActionBarState extends State<DetailActionBar>
   /// the pill is drawn within, so a label too long to fit is measured at the
   /// width it ends up ellipsised to rather than the width it wanted.
   double _modernPlayFocusedWidth(String? label) {
-    final scale = _modernButtonScale(context);
+    final scale = detailModernButtonScale(context);
     if (label == null) return DetailButtonCapacity.modernFocusedFloor * scale;
     // Matching what _buildModernChild lays out around the label.
     final iconWidth = 54.0 * scale - 4; // height - 4
@@ -544,10 +624,10 @@ class DetailActionBarState extends State<DetailActionBar>
     if (!_style.isModern ||
         !_style.overflowAsMenu ||
         width == null ||
-        _isCompact(context)) {
+        detailIsCompact(context)) {
       return null;
     }
-    final scale = _desktopUiScale();
+    final scale = detailDesktopScale();
     return DetailButtonCapacity.inlineRowCapacity(
       width,
       8.0 * scale,
@@ -562,12 +642,12 @@ class DetailActionBarState extends State<DetailActionBar>
     if (!_style.isModern ||
         !_style.fullWidthPrimary ||
         width == null ||
-        _isCompact(context)) {
+        detailIsCompact(context)) {
       return null;
     }
     return DetailButtonCapacity.stackedRowLayout(
       width,
-      scale: _desktopUiScale(),
+      scale: detailDesktopScale(),
     );
   }
 
@@ -587,15 +667,15 @@ class DetailActionBarState extends State<DetailActionBar>
     }
     if (PlatformDetection.isTV) {
       final maxItems = _style.isModern ? 11 : 7;
-      final desktopScale = _desktopUiScale();
+      final desktopScale = detailDesktopScale();
       final maxTVButtons = (maxItems / desktopScale).floor();
       return maxTVButtons > 2 ? maxTVButtons : 2;
     }
     final screenWidth = MediaQuery.sizeOf(context).width;
     final compact =
-        (_style.isModern && _isCompact(context)) ||
-        !_useDesktopDetailLayout(context);
-    final desktopScale = _desktopUiScale();
+        (_style.isModern && detailIsCompact(context)) ||
+        !useDesktopDetailLayout(context);
+    final desktopScale = detailDesktopScale();
     // On mobile, secondary buttons are labelled vertical tiles 66 wide; the
     // spacing and content padding below mirror the real layout exactly so the
     // row packs as many tiles as physically fit before the rest fold into More.
@@ -628,8 +708,8 @@ class DetailActionBarState extends State<DetailActionBar>
     if (!_ownsActions) return;
     if (oldWidget.selectedMediaSourceId != widget.selectedMediaSourceId ||
         oldWidget.itemId != widget.itemId) {
-      _actions._selectedAudioIndex = null;
-      _actions._selectedSubtitleIndex = null;
+      _actions.selectedAudioIndex = null;
+      _actions.selectedSubtitleIndex = null;
     }
     _actions
       ..widgetUpdated(itemChanged: oldWidget.itemId != widget.itemId)
@@ -686,10 +766,10 @@ class DetailActionBarState extends State<DetailActionBar>
     UserPreferences prefs, {
     required bool autofocusPlay,
   }) {
-    final shows = _actions._buttonVisibility();
+    final shows = _actions.buttonVisibility();
 
     final isPhoto = item.type == 'Photo';
-    final isBook = _isReadableBookItem(item);
+    final isBook = isReadableBookItem(item);
     final isSeries = item.type == 'Series';
     final mediaType = item.rawData['MediaType'] as String?;
     final isAudio =
@@ -764,13 +844,13 @@ class DetailActionBarState extends State<DetailActionBar>
     final subtitleStreams = mediaStreams
         .where((s) => s['Type'] == 'Subtitle')
         .toList();
-    final audioStreams = _actions._streamsForTrackSelectors(
+    final audioStreams = _actions.streamsForTrackSelectors(
       item,
       selectedSource,
     ).where((s) => s['Type'] == 'Audio').toList();
 
     final canShowDownloadActions =
-        _isDownloadable(item.type) && userCanDownload();
+        isDownloadable(item.type) && userCanDownload();
 
     final String playButtonLabel;
     if (isPhoto) {
@@ -837,7 +917,7 @@ class DetailActionBarState extends State<DetailActionBar>
         if (isSeason && viewModel.episodes.isNotEmpty) {
           final targetEp =
               seasonRewatchEp ?? seasonNextUpEp ?? viewModel.episodes[0];
-          _actions._play(
+          _actions.play(
             context,
             targetEp,
             resume: seasonRewatchEp != null || seasonNextUpEp != null,
@@ -845,7 +925,7 @@ class DetailActionBarState extends State<DetailActionBar>
         } else {
           // A watched series or box set may have an episode being rewatched,
           // which only the queue fetched on play can tell.
-          _actions._play(
+          _actions.play(
             context,
             item,
             resume: isBoxSet
@@ -855,7 +935,7 @@ class DetailActionBarState extends State<DetailActionBar>
         }
       },
       onLongPress: isVideo
-          ? () => _actions._showAdvancedPlaybackMenu(context, item)
+          ? () => _actions.showAdvancedPlaybackMenu(context, item)
           : null,
     );
 
@@ -871,19 +951,19 @@ class DetailActionBarState extends State<DetailActionBar>
       item,
       widget.selectedMediaSourceId,
     );
-    int? resolveDownloadAudio() => _actions._effectiveAudioStreamIndex(
-      _actions._mediaStreamsForCurrentSelection(item),
+    int? resolveDownloadAudio() => _actions.effectiveAudioStreamIndex(
+      _actions.mediaStreamsForCurrentSelection(item),
     );
 
     final byButton = <DetailButton, DetailActionItem>{
-      if (_actions._supportsShuffle(item) && shows(DetailButton.shuffle))
+      if (_actions.supportsShuffle(item) && shows(DetailButton.shuffle))
         DetailButton.shuffle: DetailActionItem(
           id: const DetailButtonActionId(DetailButton.shuffle),
           label: (item.type == 'MusicArtist' || item.type == 'AlbumArtist')
               ? l10n.shuffleAll
               : l10n.shuffle,
           icon: Icons.shuffle_rounded,
-          onPressed: () => _actions._shuffle(context, item),
+          onPressed: () => _actions.shuffle(context, item),
         ),
       if (item.type == 'Series' ||
           (isBoxSet
@@ -893,9 +973,9 @@ class DetailActionBarState extends State<DetailActionBar>
           id: const DetailButtonActionId(DetailButton.restart),
           label: isBook ? l10n.startOver : l10n.restart,
           icon: Icons.restart_alt,
-          onPressed: () => _actions._play(context, item),
+          onPressed: () => _actions.play(context, item),
           onLongPress: isVideo
-              ? () => _actions._showAdvancedPlaybackMenu(
+              ? () => _actions.showAdvancedPlaybackMenu(
                   context,
                   item,
                   forceStartOver: true,
@@ -910,18 +990,18 @@ class DetailActionBarState extends State<DetailActionBar>
           id: const DetailButtonActionId(DetailButton.audio),
           label: l10n.audio,
           icon: Icons.audiotrack,
-          onPressed: () => _actions._showAudioSelector(context, audioStreams),
+          onPressed: () => _actions.showAudioSelector(context, audioStreams),
         ),
       if (!_style.omitTrackButtons &&
           isPlayableVideo &&
           (subtitleStreams.isNotEmpty ||
-              _actions._canDownloadRemoteSubtitles(item)) &&
+              _actions.canDownloadRemoteSubtitles(item)) &&
           shows(DetailButton.subtitles))
         DetailButton.subtitles: DetailActionItem(
           id: const DetailButtonActionId(DetailButton.subtitles),
           label: l10n.subtitles,
           icon: Icons.subtitles,
-          onPressed: () => _actions._openSubtitleSelector(context, item),
+          onPressed: () => _actions.openSubtitleSelector(context, item),
         ),
       if (!_style.omitTrackButtons &&
           isPlayableMedia &&
@@ -932,7 +1012,7 @@ class DetailActionBarState extends State<DetailActionBar>
           label: l10n.version,
           icon: Icons.video_file,
           onPressed: () =>
-              _actions._showVersionSelector(context, item.mediaSources),
+              _actions.showVersionSelector(context, item.mediaSources),
           isActive: widget.selectedMediaSourceId != null,
           activeColor: AppColorScheme.accent,
         ),
@@ -945,14 +1025,14 @@ class DetailActionBarState extends State<DetailActionBar>
           id: const DetailButtonActionId(DetailButton.server),
           label: mergedServerName(item.serverId),
           icon: Icons.dns_rounded,
-          onPressed: () => _actions._switchServer(context, item, copies),
+          onPressed: () => _actions.switchServer(context, item, copies),
         ),
       if (!isBook && !PlatformDetection.isTV && shows(DetailButton.cast))
         DetailButton.cast: DetailActionItem(
           id: const DetailButtonActionId(DetailButton.cast),
           label: l10n.cast,
           icon: Icons.cast,
-          onPressed: () => _actions._castToDevice(context, item),
+          onPressed: () => _actions.castToDevice(context, item),
         ),
       if (viewModel.isSeerrOnly
           ? seerrTrailer != null && shows(DetailButton.trailer)
@@ -969,25 +1049,25 @@ class DetailActionBarState extends State<DetailActionBar>
           label: l10n.trailer,
           icon: Icons.movie_outlined,
           onPressed: () => viewModel.isSeerrOnly
-              ? _actions._playSeerrTrailer(
+              ? _actions.playSeerrTrailer(
                   context,
                   item.name,
                   seerr!.state.relatedVideos,
                   seerrTrailer!,
                 )
-              : _actions._playTrailer(context, item),
+              : _actions.playTrailer(context, item),
         ),
       if (!isBook &&
           !isPhoto &&
-          (_actions._isInSyncPlayGroup() || _actions._canPickForWatchParty()) &&
+          (_actions.isInSyncPlayGroup() || _actions.canPickForWatchParty()) &&
           shows(DetailButton.watchWithGroup))
         DetailButton.watchWithGroup: DetailActionItem(
           id: const DetailButtonActionId(DetailButton.watchWithGroup),
           label: l10n.watchWithGroup,
           icon: Icons.groups_rounded,
-          onPressed: () => _actions._isInSyncPlayGroup()
-              ? _actions._watchWithGroup(context, item)
-              : _actions._pickForWatchParty(context, item),
+          onPressed: () => _actions.isInSyncPlayGroup()
+              ? _actions.watchWithGroup(context, item)
+              : _actions.pickForWatchParty(context, item),
         ),
       if (shows(DetailButton.watched))
         DetailButton.watched: DetailActionItem(
@@ -1014,29 +1094,29 @@ class DetailActionBarState extends State<DetailActionBar>
           shows(DetailButton.personalRating))
         DetailButton.personalRating: DetailActionItem(
           id: const DetailButtonActionId(DetailButton.personalRating),
-          label: _actions._personalRatingActionLabel(l10n, item),
-          icon: switch (_actions._personalRatingStyle()) {
+          label: _actions.personalRatingActionLabel(l10n, item),
+          icon: switch (_actions.personalRatingStyle()) {
             PersonalRatingStyle.thumbs =>
-              _actions._displayRatingLikes(item) == true
+              _actions.displayRatingLikes(item) == true
                   ? Icons.thumb_up
-                  : _actions._displayRatingLikes(item) == false
+                  : _actions.displayRatingLikes(item) == false
                   ? Icons.thumb_down
                   : Icons.thumb_up_outlined,
             PersonalRatingStyle.stars => Icons.star_outline,
             PersonalRatingStyle.numeric => Icons.numbers,
           },
-          iconBuilder: (size, color) => _PersonalRatingActionIcon(
-            style: _actions._personalRatingStyle(),
-            intervals: _actions._personalRatingIntervals(),
+          iconBuilder: (size, color) => PersonalRatingActionIcon(
+            style: _actions.personalRatingStyle(),
+            intervals: _actions.personalRatingIntervals(),
             rating: item.personalRating,
-            likes: _actions._displayRatingLikes(item),
+            likes: _actions.displayRatingLikes(item),
             size: size,
             color: color,
           ),
           onPressed: viewModel.isRatingMutationInProgress
               ? () {}
-              : () => _actions._showPersonalRatingDialog(context),
-          isActive: _actions._displayRatingLikes(item) != null,
+              : () => _actions.showPersonalRatingDialog(context),
+          isActive: _actions.displayRatingLikes(item) != null,
           activeColor: Colors.amber,
         ),
       if (!isBook &&
@@ -1065,7 +1145,7 @@ class DetailActionBarState extends State<DetailActionBar>
             onArrowLeft,
             onArrowRight,
             suppressAutoScrollToTop = false,
-          }) => _DownloadButton(
+          }) => DownloadButton(
             actions: _actions,
             style: style,
             // Led by the picked version so the size estimate and the download
@@ -1081,7 +1161,7 @@ class DetailActionBarState extends State<DetailActionBar>
             onArrowRight: onArrowRight,
             suppressAutoScrollToTop: suppressAutoScrollToTop,
           ),
-          overflowResolver: (ctx, {labelContext}) => _actions._downloadAction(
+          overflowResolver: (ctx, {labelContext}) => _actions.downloadAction(
             ctx,
             downloadItem,
             resolveAudioStreamIndex: resolveDownloadAudio,
@@ -1090,7 +1170,7 @@ class DetailActionBarState extends State<DetailActionBar>
         ),
       if (canShowDownloadActions &&
           shows(DetailButton.deleteFiles) &&
-          _actions._availableOffline)
+          _actions.availableOffline)
         DetailButton.deleteFiles: DetailActionItem.custom(
           id: const DetailButtonActionId(DetailButton.deleteFiles),
           customBuilder: (
@@ -1103,7 +1183,7 @@ class DetailActionBarState extends State<DetailActionBar>
             onArrowLeft,
             onArrowRight,
             suppressAutoScrollToTop = false,
-          }) => _DeleteDownloadButton(
+          }) => DeleteDownloadButton(
             actions: _actions,
             style: style,
             item: item,
@@ -1116,7 +1196,7 @@ class DetailActionBarState extends State<DetailActionBar>
             suppressAutoScrollToTop: suppressAutoScrollToTop,
           ),
           overflowResolver: (ctx, {labelContext}) =>
-              _actions._deleteDownloadAction(
+              _actions.deleteDownloadAction(
                 ctx,
                 item,
                 labelContext: labelContext,
@@ -1223,21 +1303,21 @@ class DetailActionBarState extends State<DetailActionBar>
           icon: DetailButton.keepAsComplete.icon,
           onPressed: () => keepRecordingAsComplete(context, item.id),
         ),
-      if (_actions._canClaimRecording(item) &&
+      if (_actions.canClaimRecording(item) &&
           shows(DetailButton.addToMyRecordings))
         DetailButton.addToMyRecordings: DetailActionItem(
           id: const DetailButtonActionId(DetailButton.addToMyRecordings),
           label: l10n.addToMyRecordings,
           icon: DetailButton.addToMyRecordings.icon,
-          onPressed: () => _actions._claimRecording(context, item),
+          onPressed: () => _actions.claimRecording(context, item),
         ),
-      if (_actions._adminActionsFor(item).isNotEmpty &&
+      if (_actions.adminActionsFor(item).isNotEmpty &&
           shows(DetailButton.admin))
         DetailButton.admin: DetailActionItem(
           id: const DetailButtonActionId(DetailButton.admin),
           label: l10n.admin,
           icon: Icons.settings,
-          onPressed: () => _actions._showAdminDialog(context, item),
+          onPressed: () => _actions.showAdminDialog(context, item),
           isActive: true,
           activeColor: const Color(0xFFD32F2F),
         ),
@@ -1384,7 +1464,7 @@ class DetailActionBarState extends State<DetailActionBar>
         child: AnimatedOpacity(
           opacity: settled ? 1 : 0,
           duration: const Duration(milliseconds: 100),
-          child: _buildActions(context),
+          child: DetailActionRowScope(child: _buildActions(context)),
         ),
       ),
     );
@@ -1399,7 +1479,7 @@ class DetailActionBarState extends State<DetailActionBar>
     final canFavorite = viewModel.supportsPersonFavorites;
     // On a phone every button is a round tile with its label underneath,
     // Seerr included, rather than one wide Favorite.
-    final compact = _isCompact(context);
+    final compact = detailIsCompact(context);
     // Marquee's person page lists the Seerr credits itself.
     final hasSeerrButton =
         compact &&
@@ -1414,7 +1494,7 @@ class DetailActionBarState extends State<DetailActionBar>
     }
     final normalizedPrimaryButtons = [
       if (canFavorite)
-        _DetailActionButton(
+        DetailActionButton(
           style: _style,
           label: item.isFavorite ? l10n.favorited : l10n.favorite,
           icon: Icons.favorite,
@@ -1435,7 +1515,7 @@ class DetailActionBarState extends State<DetailActionBar>
             _primaryFocusNode(1).requestFocus();
           },
         ),
-      _DetailActionButton(
+      DetailActionButton(
         style: _style,
         label: l10n.display,
         icon: Icons.tune,
@@ -1469,7 +1549,7 @@ class DetailActionBarState extends State<DetailActionBar>
             : widget.onArrowRightAtEnd ?? () {},
       ),
       if (hasSeerrButton)
-        _DetailActionButton(
+        DetailActionButton(
           style: _style,
           label: GetIt.instance<SeerrPreferences>().labelOrDefault(l10n.seerr),
           iconBuilder: (size, color) => SeerrIcon(size: size, color: color),
@@ -1681,9 +1761,9 @@ class DetailActionBarState extends State<DetailActionBar>
     }
 
     final compact =
-        (_style.isModern && _isCompact(context)) ||
-        !_useDesktopDetailLayout(context);
-    final desktopScale = _desktopUiScale();
+        (_style.isModern && detailIsCompact(context)) ||
+        !useDesktopDetailLayout(context);
+    final desktopScale = detailDesktopScale();
     // Marquee's phone row is centered with a fixed gap (MarqueeMetrics.stripGap).
     final buttonSpacing = _style.isMarquee && compact
         ? 8.0
@@ -1711,7 +1791,7 @@ class DetailActionBarState extends State<DetailActionBar>
 
     final bool isTvSeries = item.type == 'Series';
     final bool isTvSeason = item.type == 'Season';
-    final bool isModernMobile = _style.isModern && _isCompact(context);
+    final bool isModernMobile = _style.isModern && detailIsCompact(context);
     final storedLimit = prefs.get(UserPreferences.detailButtonsMaxVisible);
     final prefLimit = _style.capsAll && storedLimit == -1 ? 0 : storedLimit;
     final bool isTwoColumnLayout = DetailButtonCapacity.usesTwoColumnLayout(
@@ -1739,7 +1819,7 @@ class DetailActionBarState extends State<DetailActionBar>
                       allItems.length,
                       buttonSpacing,
                       _modernPlayFocusedWidth(playLabel),
-                      scale: _modernButtonScale(context),
+                      scale: detailModernButtonScale(context),
                     ) <=
                     rowBudget
               : allItems.length <= maxVisible);
@@ -1887,7 +1967,7 @@ class DetailActionBarState extends State<DetailActionBar>
       // A classic tile grows a line when its label wraps, so the tiles line
       // up by their icons. Modern buttons share a height and stay centered.
       rowContent = prefLimit == -1
-          ? _HorizontalActionRow(
+          ? HorizontalActionRow(
               spacing: buttonSpacing,
               buttonWidth: compact ? 80.0 : 108.0 * desktopScale,
               alignment: rowAlignment,
@@ -2012,7 +2092,7 @@ class DetailActionBarState extends State<DetailActionBar>
       }).toList();
 
       _overflowItems = extraItems;
-      final moreButton = _DetailActionButton(
+      final moreButton = DetailActionButton(
         style: _style,
         label: _style.overflowAsMenu
             ? l10n.spotlightMoreActions
@@ -2236,4 +2316,85 @@ class DetailActionBarState extends State<DetailActionBar>
     if (h > 0) return '${h}h ${m}m';
     return '${m}m';
   }
+}
+
+/// Request / Request More / Request 4K action for a Seerr media track, or
+/// nothing when there is nothing left to ask for on that track.
+DetailActionItem? _seerrRequestAction(
+  BuildContext context,
+  SeerrMediaDetailViewModel? seerr,
+  AppLocalizations l10n, {
+  required DetailActionId id,
+  required bool is4k,
+  bool qualityToggle = false,
+  bool isPrimary = false,
+  FocusNode? focusNode,
+  bool autofocus = false,
+}) {
+  if (seerr == null) return null;
+  // A series counts as continuing until it has settled. An unknown status
+  // stays false, so a lookup that found nothing never opens the button.
+  final status = (seerr.state.tv?.status ?? '').toLowerCase();
+  final isContinuing =
+      status.isNotEmpty && status != 'ended' && status != 'canceled';
+  final quality = seerr.state.quality(is4k: is4k);
+  // The same set the request sheet reads to decide which seasons it may offer.
+  final hasUnrequestedSeasons =
+      seerr.state.isTv &&
+      seerrSeasonNumbersOf(
+        seerr.state.tv?.seasons ?? const [],
+        seerr.state.numberOfSeasons ?? 0,
+      ).any((s) => !quality.unavailableOrRequestedSeasons.contains(s));
+  final action = seerrRequestActionFor(
+    quality,
+    l10n,
+    allowed: is4k ? seerr.canRequest4k : seerr.canRequest,
+    isTv: seerr.state.isTv,
+    isContinuing: isContinuing,
+    hasUnrequestedSeasons: hasUnrequestedSeasons,
+  );
+  if (action.kind != SeerrRequestActionKind.request) return null;
+  return DetailActionItem(
+    id: id,
+    label: action.label,
+    icon: Icons.add,
+    isPrimary: isPrimary,
+    focusNode: focusNode,
+    autofocus: autofocus,
+    onPressed: () => showSeerrRequestDialog(
+      context: context,
+      vm: seerr,
+      is4k: is4k,
+      qualityToggle: qualityToggle,
+      isContinuing: isContinuing,
+    ),
+  );
+}
+
+/// Takes this track's open request back. Rides in the same arrangement slot
+/// as the track's request button, so an open request on a partially available
+/// series shows Request More and Cancel Request side by side.
+DetailActionItem? _seerrCancelAction(
+  BuildContext context,
+  SeerrMediaDetailViewModel? seerr,
+  AppLocalizations l10n, {
+  required DetailActionId id,
+  required bool is4k,
+  bool isPrimary = false,
+  FocusNode? focusNode,
+  bool autofocus = false,
+}) {
+  if (seerr == null) return null;
+  final label = seerrCancelLabelFor(seerr.state.quality(is4k: is4k), l10n);
+  if (label == null) return null;
+  return DetailActionItem(
+    id: id,
+    label: label,
+    icon: Icons.close,
+    isPrimary: isPrimary,
+    focusNode: focusNode,
+    autofocus: autofocus,
+    onPressed: () =>
+        showSeerrCancelRequestDialog(context: context, vm: seerr, is4k: is4k),
+  );
 }

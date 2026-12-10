@@ -1,6 +1,6 @@
-part of '../item_detail_screen.dart';
+part of 'detail_action_controller.dart';
 
-class _DownloadButton extends StatefulWidget {
+class DownloadButton extends StatefulWidget {
   final DetailActionController actions;
   final DetailButtonStyle style;
   final AggregatedItem item;
@@ -17,7 +17,8 @@ class _DownloadButton extends StatefulWidget {
   final VoidCallback? onArrowRight;
   final bool suppressAutoScrollToTop;
 
-  const _DownloadButton({
+  const DownloadButton({
+    super.key,
     required this.actions,
     this.style = DetailButtonStyle.classicTile,
     required this.item,
@@ -33,10 +34,10 @@ class _DownloadButton extends StatefulWidget {
   });
 
   @override
-  State<_DownloadButton> createState() => _DownloadButtonState();
+  State<DownloadButton> createState() => _DownloadButtonState();
 }
 
-class _DownloadButtonState extends State<_DownloadButton> {
+class _DownloadButtonState extends State<DownloadButton> {
   static String _originalQualitySubtitle(
     BuildContext context,
     AggregatedItem item, {
@@ -153,14 +154,14 @@ class _DownloadButtonState extends State<_DownloadButton> {
     return ListenableBuilder(
       listenable: GetIt.instance<DownloadService>(),
       builder: (context, _) {
-        final action = widget.actions._downloadAction(
+        final action = widget.actions.downloadAction(
           context,
           widget.item,
           resolveAudioStreamIndex: widget.resolveAudioStreamIndex,
         );
         // Forward the focus node and arrow wiring the action row assigns to
         // this slot so the button is reachable by d-pad in every state.
-        return _DetailActionButton(
+        return DetailActionButton(
           style: widget.style,
           label: action.label,
           icon: action.icon,
@@ -812,7 +813,7 @@ class _DownloadButtonState extends State<_DownloadButton> {
   }
 }
 
-class _DeleteDownloadButton extends StatelessWidget {
+class DeleteDownloadButton extends StatelessWidget {
   final DetailActionController actions;
   final DetailButtonStyle style;
   final AggregatedItem item;
@@ -824,7 +825,8 @@ class _DeleteDownloadButton extends StatelessWidget {
   final VoidCallback? onArrowRight;
   final bool suppressAutoScrollToTop;
 
-  const _DeleteDownloadButton({
+  const DeleteDownloadButton({
+    super.key,
     required this.actions,
     this.style = DetailButtonStyle.classicTile,
     required this.item,
@@ -839,9 +841,9 @@ class _DeleteDownloadButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final action = actions._deleteDownloadAction(context, item);
+    final action = actions.deleteDownloadAction(context, item);
     if (action == null) return const SizedBox.shrink();
-    return _DetailActionButton(
+    return DetailActionButton(
       style: style,
       label: action.label,
       icon: action.icon,
@@ -923,7 +925,7 @@ class _DeleteDownloadButton extends StatelessWidget {
 mixin _DetailDownloadActions on _DetailActionCore {
   /// [context] is where the action runs; [labelContext], when given, is
   /// where its label is read, for a menu that outlives the row it came from.
-  DetailActionItem _downloadAction(
+  DetailActionItem downloadAction(
     BuildContext context,
     AggregatedItem item, {
     int? Function()? resolveAudioStreamIndex,
@@ -1018,7 +1020,7 @@ mixin _DetailDownloadActions on _DetailActionCore {
   }
 
   /// Null while the item has no downloaded files.
-  DetailActionItem? _deleteDownloadAction(
+  DetailActionItem? deleteDownloadAction(
     BuildContext context,
     AggregatedItem item, {
     BuildContext? labelContext,
@@ -1030,7 +1032,7 @@ mixin _DetailDownloadActions on _DetailActionCore {
         labelContext ?? context,
       ).deleteDownloadedFiles,
       icon: Icons.delete_outline,
-      onPressed: () => _DeleteDownloadButton._confirmDelete(
+      onPressed: () => DeleteDownloadButton._confirmDelete(
         context,
         item,
         onDeleted: () {

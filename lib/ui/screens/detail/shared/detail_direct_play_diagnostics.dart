@@ -1,4 +1,10 @@
-part of '../item_detail_screen.dart';
+import 'package:get_it/get_it.dart';
+import 'package:playback_core/playback_core.dart';
+import 'package:server_core/server_core.dart';
+
+import '../../../../l10n/app_localizations.dart';
+import '../../../../preference/user_preferences.dart';
+import '../../../../util/direct_play_reasons_formatter.dart';
 
 /// Direct-play verdict and user-facing reasons for a detail file-details panel.
 class DetailDirectPlayVerdict {

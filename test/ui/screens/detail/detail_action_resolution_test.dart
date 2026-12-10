@@ -169,16 +169,16 @@ List<String> _actionSignature(WidgetTester tester) {
             of: row,
             matching: find.byWidgetPredicate(
               (w) => const {
-                '_DetailActionButton',
-                '_DownloadButton',
-                '_DeleteDownloadButton',
+                'DetailActionButton',
+                'DownloadButton',
+                'DeleteDownloadButton',
               }.contains(w.runtimeType.toString()),
             ),
           )
           .evaluate()) {
     final dynamic w = element.widget;
     final type = w.runtimeType.toString();
-    if (type != '_DetailActionButton') {
+    if (type != 'DetailActionButton') {
       out.add(type);
       continue;
     }
@@ -465,7 +465,7 @@ void main() {
         'Favorite|e25b|',
         'Rate|f440|',
         'Add to Playlist|e4d2|',
-        '_DownloadButton',
+        'DownloadButton',
         'Download|e203|',
       ],
       'Series': [
@@ -477,7 +477,7 @@ void main() {
         'Favorite|e25b|',
         'Rate|f440|',
         'Add to Playlist|e4d2|',
-        '_DownloadButton',
+        'DownloadButton',
         'Download|e203|',
       ],
       'Season': [
@@ -487,7 +487,7 @@ void main() {
         'Favorite|e25b|',
         'Rate|f440|',
         'Add to Playlist|e4d2|',
-        '_DownloadButton',
+        'DownloadButton',
         'Download|e203|',
         'Go to Series|e687|',
       ],
@@ -500,7 +500,7 @@ void main() {
         'Favorite|e25b|',
         'Rate|f440|',
         'Add to Playlist|e4d2|',
-        '_DownloadButton',
+        'DownloadButton',
         'Download|e203|',
         'Go to Series|e687|',
       ],
@@ -537,9 +537,9 @@ void main() {
         'Favorite|e25b|',
         'Rate|f440|',
         'Add to Playlist|e4d2|',
-        '_DownloadButton',
+        'DownloadButton',
         'Downloaded|e202|A',
-        '_DeleteDownloadButton',
+        'DeleteDownloadButton',
         'Delete Downloaded Files|e1bb|A',
       ]);
     });

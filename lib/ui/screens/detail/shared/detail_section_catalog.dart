@@ -1,4 +1,10 @@
-part of '../item_detail_screen.dart';
+import '../../../../data/models/aggregated_item.dart';
+import '../../../../data/viewmodels/item_detail_view_model.dart';
+import '../../../../data/viewmodels/seerr_media_detail_view_model.dart';
+import '../../../../l10n/app_localizations.dart';
+import '../../../../preference/detail_section_layout.dart';
+import '../../../../preference/user_preferences.dart';
+import '../../../widgets/seerr/seerr_item_status.dart';
 
 /// Resolved Seerr state and per-section visibility flags for a detail screen.
 typedef DetailSeerrSections = ({

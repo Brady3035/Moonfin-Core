@@ -1,4 +1,16 @@
-part of '../item_detail_screen.dart';
+part of 'detail_action_controller.dart';
+
+class _AdvancedPlaybackOption {
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  _AdvancedPlaybackOption({
+    required this.label,
+    required this.icon,
+    required this.onTap,
+  });
+}
 
 mixin _DetailPlaybackLauncher
     on _DetailActionCore, _DetailTrackAndServerActions {
@@ -8,7 +20,7 @@ mixin _DetailPlaybackLauncher
 
   static const _indexPrefetchDelay = Duration(milliseconds: 1500);
 
-  bool _isInSyncPlayGroup() {
+  bool isInSyncPlayGroup() {
     try {
       return GetIt.instance<SyncPlayManager>().state.enabled;
     } catch (_) {
@@ -31,7 +43,7 @@ mixin _DetailPlaybackLauncher
   /// On Silo and Moonbase the host picks what a watch party watches, and
   /// anyone else can open a party by picking. A Jellyfin user who starts
   /// SyncPlay groups picks through SyncPlay instead.
-  bool _canPickForWatchParty() {
+  bool canPickForWatchParty() {
     try {
       final party = GetIt.instance<SiloWatchPartyManager>();
       final moonbase =
@@ -43,7 +55,7 @@ mixin _DetailPlaybackLauncher
     }
   }
 
-  Future<void> _pickForWatchParty(
+  Future<void> pickForWatchParty(
     BuildContext context,
     AggregatedItem item,
   ) async {
@@ -121,8 +133,8 @@ mixin _DetailPlaybackLauncher
         playable.firstOrNull;
   }
 
-  void _watchWithGroup(BuildContext context, AggregatedItem item) {
-    _play(context, item);
+  void watchWithGroup(BuildContext context, AggregatedItem item) {
+    play(context, item);
     final syncPlay = GetIt.instance<SyncPlayManager>();
     final l10n = AppLocalizations.of(context);
     final groupName =
@@ -134,7 +146,7 @@ mixin _DetailPlaybackLauncher
     }
   }
 
-  void _showAdvancedPlaybackMenu(
+  void showAdvancedPlaybackMenu(
     BuildContext context,
     AggregatedItem item, {
     bool forceStartOver = false,
@@ -176,7 +188,7 @@ mixin _DetailPlaybackLauncher
           label: 'Open in External Player',
           icon: Icons.open_in_new,
           onTap: () {
-            _play(context, item, resume: resume, openInExternalPlayer: true);
+            play(context, item, resume: resume, openInExternalPlayer: true);
           },
         ),
       if (canPlayFromServer(item))
@@ -185,14 +197,14 @@ mixin _DetailPlaybackLauncher
           icon: Icons.cloud_outlined,
           onTap: () {
             GetIt.instance<PlaybackManager>().streamFromServerOnce(item.id);
-            _play(context, item, resume: resume);
+            play(context, item, resume: resume);
           },
         ),
       _AdvancedPlaybackOption(
         label: 'Transcode Stream: High Quality (1080p)',
         icon: Icons.high_quality,
         onTap: () {
-          _play(
+          play(
             context,
             item,
             resume: resume,
@@ -205,7 +217,7 @@ mixin _DetailPlaybackLauncher
         label: 'Transcode Stream: Medium Quality (720p)',
         icon: Icons.video_settings,
         onTap: () {
-          _play(
+          play(
             context,
             item,
             resume: resume,
@@ -218,7 +230,7 @@ mixin _DetailPlaybackLauncher
         label: 'Transcode Stream: Low Quality (480p)',
         icon: Icons.sd,
         onTap: () {
-          _play(
+          play(
             context,
             item,
             resume: resume,
@@ -256,7 +268,7 @@ mixin _DetailPlaybackLauncher
     );
   }
 
-  Future<void> _play(
+  Future<void> play(
     BuildContext context,
     AggregatedItem item, {
     bool resume = false,
@@ -292,7 +304,7 @@ mixin _DetailPlaybackLauncher
       AggregatedItem item, {
         bool resume = false,
       }) {
-    return _play(
+    return play(
       context,
       item,
       resume: resume,
@@ -300,9 +312,9 @@ mixin _DetailPlaybackLauncher
   }
 
   void shuffleItem(BuildContext context, AggregatedItem item) =>
-      _shuffle(context, item);
+      shuffle(context, item);
 
-  void _shuffle(BuildContext context, AggregatedItem item) async {
+  void shuffle(BuildContext context, AggregatedItem item) async {
     if (_playLaunchInFlight) return;
     _playLaunchInFlight = true;
     try {
@@ -312,7 +324,7 @@ mixin _DetailPlaybackLauncher
     }
   }
 
-  bool _supportsShuffle(AggregatedItem item) {
+  bool supportsShuffle(AggregatedItem item) {
     switch (item.type) {
       case 'Series':
         // The seasons can land after the buttons show, so the item's own
@@ -528,7 +540,7 @@ mixin _DetailPlaybackLauncher
       audioSelectionExplicit: applyNow && audioSelectionExplicit,
       subtitleSelectionExplicit: applyNow && subtitleSelectionExplicit,
       mediaSourceId: applyNow ? mediaSourceId : null,
-      pinMediaSource: _isPickedVersion(viewModel, mediaSourceId),
+      pinMediaSource: isPickedVersion(viewModel, mediaSourceId),
       enableDirectPlay: directAllowed,
       enableDirectStream: directAllowed,
     );
@@ -546,7 +558,7 @@ mixin _DetailPlaybackLauncher
         audioStreamIndex: audioStreamIndex,
         subtitleStreamIndex: subtitleStreamIndex,
         mediaSourceId: mediaSourceId,
-        pinMediaSource: _isPickedVersion(viewModel, mediaSourceId),
+        pinMediaSource: isPickedVersion(viewModel, mediaSourceId),
         audioSelectionExplicit: audioSelectionExplicit,
         subtitleSelectionExplicit: subtitleSelectionExplicit,
       );
@@ -1038,14 +1050,14 @@ mixin _DetailPlaybackLauncher
     bool useExternalPlayer = false,
   }) async {
     final manager = GetIt.instance<PlaybackManager>();
-    final mediaStreams = _mediaStreamsForCurrentSelection(item);
+    final mediaStreams = mediaStreamsForCurrentSelection(item);
     final audioStreams = mediaStreams
         .where((s) => s['Type'] == 'Audio')
         .toList();
     final subtitleStreams = mediaStreams
         .where((s) => s['Type'] == 'Subtitle')
         .toList();
-    final audioStreamIndex = _effectiveAudioStreamIndex(audioStreams);
+    final audioStreamIndex = effectiveAudioStreamIndex(audioStreams);
     final subtitleStreamIndex = _effectiveSubtitleStreamIndex(
       subtitleStreams,
       audioStreams,
@@ -1069,7 +1081,7 @@ mixin _DetailPlaybackLauncher
       return;
     }
 
-    if (_isReadableBookItem(item)) {
+    if (isReadableBookItem(item)) {
       if (PlatformDetection.isAppleTV) {
         await showBookReadingUnavailableDialog(context);
         return;
@@ -1145,7 +1157,7 @@ mixin _DetailPlaybackLauncher
           );
 
     PlaybackLaunchSession? launchSession;
-    Future<bool> preparePlayback() => _runWithDolbyVisionStartupFallbackPrompt(
+    Future<bool> preparePlayback() => runWithDolbyVisionStartupFallbackPrompt(
       context,
       manager,
       () async {
@@ -1274,7 +1286,7 @@ mixin _DetailPlaybackLauncher
                 ]);
             final directAllowed = !dvForceTranscode && !forceTranscode;
 
-            final epMediaStreams = _mediaStreamsForCurrentSelection(
+            final epMediaStreams = mediaStreamsForCurrentSelection(
               selectedEpisode,
             );
             final epAudioStreams = epMediaStreams
@@ -1283,7 +1295,7 @@ mixin _DetailPlaybackLauncher
             final epSubtitleStreams = epMediaStreams
                 .where((s) => s['Type'] == 'Subtitle')
                 .toList();
-            final epAudioStreamIndex = _effectiveAudioStreamIndex(
+            final epAudioStreamIndex = effectiveAudioStreamIndex(
               epAudioStreams,
             );
             final epSubtitleStreamIndex = _effectiveSubtitleStreamIndex(
@@ -1338,7 +1350,7 @@ mixin _DetailPlaybackLauncher
                 ]);
             final directAllowed = !dvForceTranscode && !forceTranscode;
 
-            final epMediaStreams = _mediaStreamsForCurrentSelection(
+            final epMediaStreams = mediaStreamsForCurrentSelection(
               selectedEpisode,
             );
             final epAudioStreams = epMediaStreams
@@ -1347,7 +1359,7 @@ mixin _DetailPlaybackLauncher
             final epSubtitleStreams = epMediaStreams
                 .where((s) => s['Type'] == 'Subtitle')
                 .toList();
-            final epAudioStreamIndex = _effectiveAudioStreamIndex(
+            final epAudioStreamIndex = effectiveAudioStreamIndex(
               epAudioStreams,
             );
             final epSubtitleStreamIndex = _effectiveSubtitleStreamIndex(
@@ -1493,14 +1505,14 @@ mixin _DetailPlaybackLauncher
                   final directAllowed = !dvForceTranscode && !forceTranscode;
 
                   final epMediaStreams =
-                      _mediaStreamsForCurrentSelection(targetItem);
+                      mediaStreamsForCurrentSelection(targetItem);
                   final epAudioStreams = epMediaStreams
                       .where((s) => s['Type'] == 'Audio')
                       .toList();
                   final epSubtitleStreams = epMediaStreams
                       .where((s) => s['Type'] == 'Subtitle')
                       .toList();
-                  final epAudioStreamIndex = _effectiveAudioStreamIndex(
+                  final epAudioStreamIndex = effectiveAudioStreamIndex(
                     epAudioStreams,
                   );
                   final epSubtitleStreamIndex = _effectiveSubtitleStreamIndex(
@@ -1570,14 +1582,14 @@ mixin _DetailPlaybackLauncher
                 ]);
             final directAllowed = !dvForceTranscode && !forceTranscode;
 
-            final epMediaStreams = _mediaStreamsForCurrentSelection(targetItem);
+            final epMediaStreams = mediaStreamsForCurrentSelection(targetItem);
             final epAudioStreams = epMediaStreams
                 .where((s) => s['Type'] == 'Audio')
                 .toList();
             final epSubtitleStreams = epMediaStreams
                 .where((s) => s['Type'] == 'Subtitle')
                 .toList();
-            final epAudioStreamIndex = _effectiveAudioStreamIndex(
+            final epAudioStreamIndex = effectiveAudioStreamIndex(
               epAudioStreams,
             );
             final epSubtitleStreamIndex = _effectiveSubtitleStreamIndex(
@@ -1913,7 +1925,7 @@ mixin _DetailPlaybackLauncher
       PlaybackLaunchSession? launchSession,
       ({List<AggregatedItem> queue, bool isAudio, bool forceTranscode})
       prepared,
-    ) => _runWithDolbyVisionStartupFallbackPrompt(
+    ) => runWithDolbyVisionStartupFallbackPrompt(
       context,
       manager,
       () => runPlaybackStart(
@@ -1955,7 +1967,7 @@ mixin _DetailPlaybackLauncher
     );
   }
 
-  Future<void> _castToDevice(BuildContext context, AggregatedItem item) async {
+  Future<void> castToDevice(BuildContext context, AggregatedItem item) async {
     // A series, season or box set carries no media sources of its own, and
     // asking the server for PlaybackInfo on one fails with a 500. Cast
     // whatever the play button would play instead.
@@ -1978,14 +1990,14 @@ mixin _DetailPlaybackLauncher
       return;
     }
 
-    final mediaStreams = _mediaStreamsForCurrentSelection(item);
+    final mediaStreams = mediaStreamsForCurrentSelection(item);
     final audioStreams = mediaStreams
         .where((s) => s['Type'] == 'Audio')
         .toList();
     final subtitleStreams = mediaStreams
         .where((s) => s['Type'] == 'Subtitle')
         .toList();
-    final audioStreamIndex = _effectiveAudioStreamIndex(audioStreams);
+    final audioStreamIndex = effectiveAudioStreamIndex(audioStreams);
     final subtitleStreamIndex = _effectiveSubtitleStreamIndex(
       subtitleStreams,
       audioStreams,
@@ -1999,7 +2011,7 @@ mixin _DetailPlaybackLauncher
       item: item,
       startPositionTicks: positionTicks,
       mediaSourceId: host.selectedMediaSourceId,
-      pinMediaSource: _isPickedVersion(
+      pinMediaSource: isPickedVersion(
         viewModel,
         host.selectedMediaSourceId,
       ),
@@ -2008,7 +2020,7 @@ mixin _DetailPlaybackLauncher
     );
   }
 
-  List<Map<String, dynamic>> _mediaStreamsForCurrentSelection(
+  List<Map<String, dynamic>> mediaStreamsForCurrentSelection(
     AggregatedItem item,
   ) {
     final selectedSource = selectedMediaSourceForItem(
@@ -2134,7 +2146,7 @@ mixin _DetailPlaybackLauncher
     );
   }
 
-  Future<void> _playTrailer(BuildContext context, AggregatedItem item) async {
+  Future<void> playTrailer(BuildContext context, AggregatedItem item) async {
     var locals = _localTrailersFromFeatures(viewModel.features);
     if (locals.isEmpty) locals = await _loadLocalTrailersOnDemand(item);
     final choices = trailerChoicesFor(
@@ -2170,7 +2182,7 @@ mixin _DetailPlaybackLauncher
     await _playTrailerChoice(context, choice);
   }
 
-  Future<void> _playSeerrTrailer(
+  Future<void> playSeerrTrailer(
     BuildContext context,
     String itemName,
     List<SeerrVideo> videos,
@@ -2203,7 +2215,7 @@ mixin _DetailPlaybackLauncher
             [localTrailer],
           );
           if (!context.mounted) return false;
-          return _runWithDolbyVisionStartupFallbackPrompt(
+          return runWithDolbyVisionStartupFallbackPrompt(
             context,
             manager,
             () => runPlaybackStart(
@@ -2232,7 +2244,7 @@ mixin _DetailPlaybackLauncher
 }
 
 /// Plays [item] from a chapter start. Shared by every detail style.
-Future<void> _playDetailItemFromChapter(
+Future<void> playDetailItemFromChapter(
   BuildContext context,
   ItemDetailViewModel viewModel,
   AggregatedItem item,
@@ -2251,7 +2263,7 @@ Future<void> _playDetailItemFromChapter(
         mediaSourceId: mediaSourceId,
       );
       if (!context.mounted) return false;
-      return _runWithDolbyVisionStartupFallbackPrompt(
+      return runWithDolbyVisionStartupFallbackPrompt(
         context,
         manager,
         () => runPlaybackStart(
@@ -2260,7 +2272,7 @@ Future<void> _playDetailItemFromChapter(
             [item],
             startPosition: startPosition,
             mediaSourceId: mediaSourceId,
-            pinMediaSource: _isPickedVersion(viewModel, mediaSourceId),
+            pinMediaSource: isPickedVersion(viewModel, mediaSourceId),
             enableDirectPlay: !forceTranscode,
             enableDirectStream: !forceTranscode,
           ),

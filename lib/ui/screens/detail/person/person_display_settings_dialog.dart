@@ -1,17 +1,21 @@
-part of '../item_detail_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:moonfin_design/moonfin_design.dart';
 
-class _PersonDisplaySettingsDialog extends StatefulWidget {
+import '../../../../l10n/app_localizations.dart';
+import '../../../../preference/user_preferences.dart';
+
+class PersonDisplaySettingsDialog extends StatefulWidget {
   final UserPreferences prefs;
 
-  const _PersonDisplaySettingsDialog({required this.prefs});
+  const PersonDisplaySettingsDialog({super.key, required this.prefs});
 
   @override
-  State<_PersonDisplaySettingsDialog> createState() =>
+  State<PersonDisplaySettingsDialog> createState() =>
       _PersonDisplaySettingsDialogState();
 }
 
 class _PersonDisplaySettingsDialogState
-    extends State<_PersonDisplaySettingsDialog> {
+    extends State<PersonDisplaySettingsDialog> {
   late String _sortOption;
   late bool _groupItems;
   DateTime? _lastTapTime;
@@ -24,7 +28,7 @@ class _PersonDisplaySettingsDialogState
   }
 
   @override
-  void didUpdateWidget(covariant _PersonDisplaySettingsDialog oldWidget) {
+  void didUpdateWidget(covariant PersonDisplaySettingsDialog oldWidget) {
     super.didUpdateWidget(oldWidget);
     _sortOption = widget.prefs.get(UserPreferences.personPageSortOption);
     _groupItems = widget.prefs.get(UserPreferences.personPageGroupItems);
@@ -268,5 +272,3 @@ class _PersonDisplaySettingsDialogState
     );
   }
 }
-
-typedef PersonDisplaySettingsDialog = _PersonDisplaySettingsDialog;

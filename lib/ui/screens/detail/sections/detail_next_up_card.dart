@@ -163,7 +163,7 @@ class DetailNextUpCardState extends State<DetailNextUpCard>
                               episodeId: episode.id,
                               padding: const EdgeInsets.only(top: 4),
                             ),
-                            if (_showsEpisodeOverview(episode, prefs)) ...[
+                            if (showsEpisodeOverview(episode, prefs)) ...[
                               const SizedBox(height: 4),
                               Text(
                                 episode.overview!,

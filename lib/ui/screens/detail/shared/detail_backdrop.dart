@@ -1,4 +1,12 @@
-part of '../item_detail_screen.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:moonfin_design/moonfin_design.dart';
+
+import '../../../../preference/user_preferences.dart';
+import '../../../widgets/bounded_network_image.dart';
+import '../../../widgets/fullscreen_backdrop_switcher.dart';
+import '../../../widgets/offline_aware_image.dart';
+import '../detail_layout_metrics.dart';
 
 /// How [DetailBackdrop] renders its background artwork layer.
 enum DetailBackdropBlurMode {

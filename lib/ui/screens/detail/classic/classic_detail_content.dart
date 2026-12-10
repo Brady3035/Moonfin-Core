@@ -240,7 +240,7 @@ class _DetailContentState extends State<_DetailContent> {
         item.type == 'MusicArtist' ||
         item.type == 'MusicAlbum' ||
         item.type == 'Playlist' ||
-        _isReadableBookItem(item)) {
+        isReadableBookItem(item)) {
       return null;
     }
     return _sectionFocusNode('detailHeaderOverview');
@@ -284,7 +284,7 @@ class _DetailContentState extends State<_DetailContent> {
 
   void _scrollMainToTop() {
     if (_scrollController.hasClients) {
-      _animateScrollToTop(_scrollController.position);
+      animateScrollToTop(_scrollController.position);
     }
   }
 
@@ -694,7 +694,7 @@ class _DetailContentState extends State<_DetailContent> {
     final headerOverviewFocusNode = _headerOverviewFocusNode(item);
     _ensureTvAlbumPlayFocus(item);
     _publishTopNavbarTarget(item, headerOverviewFocusNode);
-    final isReadableBook = _isReadableBookItem(item);
+    final isReadableBook = isReadableBookItem(item);
     final selectedMediaSource = selectedMediaSourceForItem(
       item,
       widget.selectedMediaSourceId,
@@ -788,7 +788,7 @@ class _DetailContentState extends State<_DetailContent> {
                         item.type != 'MusicArtist' &&
                         item.type != 'MusicAlbum' &&
                         item.type != 'Playlist' &&
-                        !_isReadableBookItem(item))
+                        !isReadableBookItem(item))
                       SliverToBoxAdapter(
                         child: _HeaderSection(
                           viewModel: widget.viewModel,
@@ -862,7 +862,7 @@ class _DetailContentState extends State<_DetailContent> {
       'Photo' => _buildPhotoContent(item),
       'BookSeries' => _buildBookContent(context, item),
       _ =>
-        _isReadableBookItem(item)
+        isReadableBookItem(item)
             ? _buildBookContent(context, item)
             : _buildMovieContent(context, item),
     };
@@ -1105,7 +1105,7 @@ class _DetailContentState extends State<_DetailContent> {
       _SectionHeader(title: l10n.overview),
       const SizedBox(height: 8),
       if (hasOverview)
-        _OverviewText(
+        OverviewText(
           text: overview,
           focusNode: overviewFocusNode,
           onArrowUp: () => _requestSectionFocus(actionButtonsFocusNode),
@@ -1822,7 +1822,7 @@ class _DetailContentState extends State<_DetailContent> {
               item: item,
               imageApi: viewModel.imageApi,
               onPlayFromChapter: (position) => unawaited(
-                _playDetailItemFromChapter(
+                playDetailItemFromChapter(
                   context,
                   widget.viewModel,
                   item,
@@ -2076,7 +2076,7 @@ class _DetailContentState extends State<_DetailContent> {
               : MainAxisAlignment.center,
           children: [
             if (canFavorite) ...[
-              _DetailActionButton(
+              DetailActionButton(
                 label: item.isFavorite ? l10n.favorited : l10n.favorite,
                 icon: Icons.favorite,
                 onPressed: viewModel.toggleFavorite,
@@ -2101,7 +2101,7 @@ class _DetailContentState extends State<_DetailContent> {
               ),
               const SizedBox(width: 16),
             ],
-            _DetailActionButton(
+            DetailActionButton(
               label: l10n.display,
               icon: Icons.tune,
               onPressed: () => _showDisplaySettingsDialog(context),
@@ -2131,7 +2131,7 @@ class _DetailContentState extends State<_DetailContent> {
             ),
             if (hasSeerrButton) ...[
               const SizedBox(width: 16),
-              _DetailActionButton(
+              DetailActionButton(
                 label: seerrLabel,
                 iconBuilder: (size, color) =>
                     SeerrIcon(size: size, color: color),
@@ -2174,7 +2174,7 @@ class _DetailContentState extends State<_DetailContent> {
     showFocusRestoringDialog(
       context: context,
       useRootNavigator: false,
-      builder: (_) => _PersonDisplaySettingsDialog(prefs: widget.prefs),
+      builder: (_) => PersonDisplaySettingsDialog(prefs: widget.prefs),
     );
   }
 
@@ -2235,7 +2235,7 @@ class _DetailContentState extends State<_DetailContent> {
       ),
       if (hasOverview) ...[
         const SizedBox(height: 24),
-        _OverviewText(
+        OverviewText(
           text: item.overview!,
           focusNode: overviewFocusNode,
           onArrowUp: () => _requestSectionFocus(widget.initialFocusNode),
@@ -2256,7 +2256,7 @@ class _DetailContentState extends State<_DetailContent> {
 
   List<Widget> _buildAlbumContent(BuildContext context, AggregatedItem item) {
     final l10n = AppLocalizations.of(context);
-    final isAudiobook = _isAudiobookCollectionItem(item);
+    final isAudiobook = isAudiobookCollectionItem(item);
     final isPlaylist = item.type == 'Playlist';
     final canManagePlaylistTracks =
         isPlaylist && viewModel.canManagePlaylistTracks;
@@ -2687,9 +2687,9 @@ class _DetailContentState extends State<_DetailContent> {
     final l10n = AppLocalizations.of(context);
     final isPlaylist = item.type == 'Playlist';
     final confirmed =
-        await _confirmSharedRecordingDelete(context, item) ??
+        await confirmSharedRecordingDelete(context, item) ??
         (context.mounted
-            ? await _showDeleteConfirmationDialog(
+            ? await showDeleteConfirmationDialog(
                 context,
                 title: isPlaylist ? l10n.deletePlaylist : l10n.deleteItem,
                 message: isPlaylist
@@ -2700,7 +2700,7 @@ class _DetailContentState extends State<_DetailContent> {
     if (!confirmed) return;
 
     appRouter.go(Destinations.home);
-    _deleteItemInBackground(viewModel, isPlaylist: isPlaylist);
+    deleteItemInBackground(viewModel, isPlaylist: isPlaylist);
   }
 
   Future<void> _showRenamePlaylistDialog(
@@ -2844,7 +2844,7 @@ class _DetailContentState extends State<_DetailContent> {
     ];
 
     return [
-      if (metadataSpec == null) _NavbarFocusPoint(focusNode: firstFocus),
+      if (metadataSpec == null) NavbarFocusPoint(focusNode: firstFocus),
       DetailActionBar(
         viewModel: viewModel,
         itemId: viewModel.item?.id,
@@ -3110,7 +3110,7 @@ class _HeaderSection extends StatelessWidget {
               isSeerr: viewModel.isSeerrOnly,
             )) ...[
           const SizedBox(height: 8),
-          _OverviewText(
+          OverviewText(
             text: item.overview!,
             focusNode: overviewFocusNode,
             onArrowUp: onArrowUp,
@@ -3132,7 +3132,7 @@ class _HeaderSection extends StatelessWidget {
 
     final Widget? posterWidget = visibility.shows(DetailSection.poster)
         ? (isEpisode
-              ? _EpisodeThumbnail(item: item, imageApi: imageApi)
+              ? EpisodeThumbnail(item: item, imageApi: imageApi)
               : DetailPosterImage(item: item, imageApi: imageApi))
         : null;
 

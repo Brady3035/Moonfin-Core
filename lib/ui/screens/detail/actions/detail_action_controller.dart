@@ -1,4 +1,86 @@
-part of '../item_detail_screen.dart';
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:get_it/get_it.dart';
+import 'package:go_router/go_router.dart';
+import 'package:moonfin_design/moonfin_design.dart';
+import 'package:playback_core/playback_core.dart';
+import 'package:server_core/server_core.dart';
+
+import '../../../../auth/repositories/user_repository.dart';
+import '../../../../data/database/offline_database.dart';
+import '../../../../data/models/aggregated_item.dart';
+import '../../../../data/models/download_quality.dart';
+import '../../../../data/repositories/multi_server_repository.dart';
+import '../../../../data/repositories/offline_repository.dart';
+import '../../../../data/services/auto_download_service.dart';
+import '../../../../data/services/book_reader_service.dart';
+import '../../../../data/services/download_service.dart';
+import '../../../../data/services/media_server_client_factory.dart';
+import '../../../../data/services/recording_owners_service.dart';
+import '../../../../data/services/seerr/seerr_api_models.dart';
+import '../../../../data/services/youtube_stream_resolver.dart';
+import '../../../../data/utils/merged_copies.dart';
+import '../../../../data/viewmodels/item_detail_view_model.dart';
+import '../../../../l10n/app_localizations.dart';
+import '../../../../playback/external_player_policy.dart';
+import '../../../../playback/media3_player_backend.dart';
+import '../../../../playback/server_shuffle_queue.dart';
+import '../../../../preference/preference_constants.dart';
+import '../../../../preference/user_preferences.dart';
+import '../../../../syncplay/syncplay_manager.dart';
+import '../../../../util/audio_track_logic.dart';
+import '../../../../util/detail_trailer.dart';
+import '../../../../util/download_utils.dart';
+import '../../../../util/episode_playability.dart';
+import '../../../../util/focus/dpad_keys.dart';
+import '../../../../util/item_watch_state.dart';
+import '../../../../util/language_matching.dart';
+import '../../../../util/media_source_summary.dart';
+import '../../../../util/personal_rating_intervals.dart';
+import '../../../../util/platform_detection.dart';
+import '../../../../util/remote_subtitle_labels.dart';
+import '../../../../util/season_queue_context.dart';
+import '../../../../util/subtitle_appearance_schedule.dart';
+import '../../../../util/subtitle_track_logic.dart';
+import '../../../../watch_party/silo_watch_party_manager.dart';
+import '../../../navigation/app_router.dart';
+import '../../../navigation/destinations.dart';
+import '../../../navigation/home_refresh_bus.dart';
+import '../../../navigation/playback_launcher.dart';
+import '../../../widgets/adaptive/adaptive_dialog.dart';
+import '../../../widgets/adaptive/sf_symbol.dart';
+import '../../../widgets/book/book_navigation.dart';
+import '../../../widgets/change_artwork_dialog.dart';
+import '../../../widgets/focus/context_action.dart';
+import '../../../widgets/focus/dpad_list_tile.dart';
+import '../../../widgets/focus/menu_action_row.dart';
+import '../../../widgets/identify_dialog.dart';
+import '../../../widgets/live_tv/shared_recording_warning.dart';
+import '../../../widgets/merged_copy_picker.dart';
+import '../../../widgets/overlay_sheet.dart';
+import '../../../widgets/personal_rating_dialog.dart';
+import '../../../widgets/progress_snack_bar.dart';
+import '../../../widgets/remote_play_to_session_dialog.dart';
+import '../../../widgets/seerr/seerr_request_action.dart';
+import '../../../widgets/track_selector_dialog.dart';
+import '../../../widgets/trailer_picker.dart';
+import '../../admin/admin_nav.dart' show adminServerSupported;
+import '../../livetv/recording_from_start.dart';
+import '../../watch_party/silo_watch_party_screen.dart';
+import '../../watch_party/watch_together_route.dart';
+import '../buttons/detail_action_item.dart';
+import '../buttons/detail_button_faces.dart';
+import '../buttons/detail_button_style.dart';
+import '../detail_admin_actions.dart';
+import '../detail_buttons.dart';
+import '../shared/detail_media_helpers.dart';
+import 'detail_action_host.dart';
+
+part 'detail_dialogs.dart';
+part 'detail_download_buttons.dart';
+part 'detail_playback_launcher.dart';
+part 'detail_track_and_server_actions.dart';
 
 /// The detail page's actions without their buttons: playback, track and
 /// server pickers, downloads, recordings and the rating and admin dialogs.
@@ -119,7 +201,7 @@ class DetailActionController extends _DetailActionCore
 
       final isPhoto = item.type == 'Photo';
       final ws = watchStateOf(item);
-      _play(context, item, resume: !isPhoto && ws.hasProgress);
+      play(context, item, resume: !isPhoto && ws.hasProgress);
     });
   }
 
@@ -161,9 +243,13 @@ abstract class _DetailActionCore extends ChangeNotifier {
 
   ItemDetailViewModel get viewModel => host.viewModel;
 
+  int? get selectedAudioIndex => _selectedAudioIndex;
+  set selectedAudioIndex(int? value) => _selectedAudioIndex = value;
   int? get _selectedAudioIndex => viewModel.selectedAudioIndex;
   set _selectedAudioIndex(int? value) => viewModel.selectedAudioIndex = value;
 
+  int? get selectedSubtitleIndex => _selectedSubtitleIndex;
+  set selectedSubtitleIndex(int? value) => _selectedSubtitleIndex = value;
   int? get _selectedSubtitleIndex => viewModel.selectedSubtitleIndex;
   set _selectedSubtitleIndex(int? value) =>
       viewModel.selectedSubtitleIndex = value;
@@ -177,6 +263,7 @@ abstract class _DetailActionCore extends ChangeNotifier {
 
   /// Any of the item's files is downloaded (any episode for a series or
   /// season). Gates the delete-download action.
+  bool get availableOffline => _availableOffline;
   bool _availableOffline = false;
 
   /// The item itself is downloaded: what the download action shows.
@@ -189,7 +276,7 @@ abstract class _DetailActionCore extends ChangeNotifier {
   /// when the resolved offline availability actually changes.
   Future<void> _checkOffline() async {
     final item = viewModel.item;
-    if (item == null || !_isDownloadable(item.type)) return;
+    if (item == null || !isDownloadable(item.type)) return;
     final repo = GetIt.instance<OfflineRepository>();
 
     bool available;
@@ -234,7 +321,7 @@ abstract class _DetailActionCore extends ChangeNotifier {
   /// recordings: the plugin keeps owners, the owners are known, the user isn't
   /// one, and the item is a recording. A finished recording isn't typed
   /// Recording, so the plugin's word or known owners also count.
-  bool _canClaimRecording(AggregatedItem item) {
+  bool canClaimRecording(AggregatedItem item) {
     final owners = _recordingOwners;
     if (owners == null || !owners.supported) return false;
     if (!ownersCoverServer(item.serverId)) return false;
@@ -306,7 +393,7 @@ abstract class _DetailActionCore extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _claimRecording(BuildContext context, AggregatedItem item) async {
+  Future<void> claimRecording(BuildContext context, AggregatedItem item) async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     try {

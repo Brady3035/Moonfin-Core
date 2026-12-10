@@ -1,13 +1,18 @@
-part of '../item_detail_screen.dart';
 
-class _HorizontalActionRow extends StatefulWidget {
+import 'package:flutter/material.dart';
+
+import '../../../../util/platform_detection.dart';
+import '../detail_layout_metrics.dart';
+
+class HorizontalActionRow extends StatefulWidget {
   final List<Widget> children;
   final double spacing;
   final double? buttonWidth;
   final AlignmentGeometry alignment;
   final CrossAxisAlignment crossAxisAlignment;
 
-  const _HorizontalActionRow({
+  const HorizontalActionRow({
+    super.key,
     required this.children,
     required this.spacing,
     this.buttonWidth,
@@ -16,10 +21,10 @@ class _HorizontalActionRow extends StatefulWidget {
   });
 
   @override
-  State<_HorizontalActionRow> createState() => _HorizontalActionRowState();
+  State<HorizontalActionRow> createState() => _HorizontalActionRowState();
 }
 
-class _HorizontalActionRowState extends State<_HorizontalActionRow> {
+class _HorizontalActionRowState extends State<HorizontalActionRow> {
   final ScrollController _scrollController = ScrollController();
   bool _canScrollLeft = false;
   bool _canScrollRight = false;
@@ -36,7 +41,7 @@ class _HorizontalActionRowState extends State<_HorizontalActionRow> {
   }
 
   @override
-  void didUpdateWidget(covariant _HorizontalActionRow oldWidget) {
+  void didUpdateWidget(covariant HorizontalActionRow oldWidget) {
     super.didUpdateWidget(oldWidget);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _updateScrollMetrics();
@@ -180,8 +185,8 @@ class _HorizontalActionRowState extends State<_HorizontalActionRow> {
       builder: (context, constraints) {
         WidgetsBinding.instance.addPostFrameCallback((_) => _updateScrollMetrics());
 
-        final isMobile = _isCompact(context);
-        final desktopScale = _desktopUiScale();
+        final isMobile = detailIsCompact(context);
+        final desktopScale = detailDesktopScale();
         final double bWidth = widget.buttonWidth ??
             (isMobile ? 80.0 : 108.0 * desktopScale);
         final double spacing = widget.spacing;

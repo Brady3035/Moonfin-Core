@@ -1,4 +1,10 @@
-part of '../item_detail_screen.dart';
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../../../util/platform_detection.dart';
+import '../../../widgets/navigation_layout.dart';
 
 /// Shared focus and navbar helpers for all detail styles.
 abstract final class DetailFocusHelpers {
@@ -67,7 +73,7 @@ class DetailNavbarScrollSync {
 }
 
 /// Smoothly scrolls a position back to the top. Ignore if already there.
-void _animateScrollToTop(ScrollPosition position) {
+void animateScrollToTop(ScrollPosition position) {
   if (position.pixels <= position.minScrollExtent) return;
   unawaited(
     position.animateTo(
@@ -78,10 +84,10 @@ void _animateScrollToTop(ScrollPosition position) {
   );
 }
 
-class _NavbarFocusPoint extends StatelessWidget {
+class NavbarFocusPoint extends StatelessWidget {
   final FocusNode focusNode;
 
-  const _NavbarFocusPoint({required this.focusNode});
+  const NavbarFocusPoint({super.key, required this.focusNode});
 
   @override
   Widget build(BuildContext context) {
@@ -92,7 +98,7 @@ class _NavbarFocusPoint extends StatelessWidget {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           final scrollable = Scrollable.maybeOf(context);
           if (scrollable == null) return;
-          _animateScrollToTop(scrollable.position);
+          animateScrollToTop(scrollable.position);
         });
       },
       onKeyEvent: (_, event) {
@@ -112,8 +118,8 @@ class _NavbarFocusPoint extends StatelessWidget {
 
 /// An invisible edge strip that brings the hidden navbar back when the
 /// pointer reaches it. Mouse only, so it stays out of the way on touch.
-class _NavbarRevealZone extends StatelessWidget {
-  const _NavbarRevealZone({required this.onReveal});
+class NavbarRevealZone extends StatelessWidget {
+  const NavbarRevealZone({super.key, required this.onReveal});
 
   final VoidCallback onReveal;
 

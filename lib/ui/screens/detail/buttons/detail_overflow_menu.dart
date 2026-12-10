@@ -1,4 +1,4 @@
-part of '../item_detail_screen.dart';
+part of 'detail_action_bar.dart';
 
 extension _DetailOverflowMenu on DetailActionBarState {
   /// Spotlight overflow: opens the remaining actions as a popup menu. Each

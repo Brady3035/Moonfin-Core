@@ -1,4 +1,36 @@
-part of '../item_detail_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:get_it/get_it.dart';
+import 'package:playback_core/playback_core.dart';
+import 'package:server_core/server_core.dart';
+
+import '../../../../data/models/aggregated_item.dart';
+import '../../../../data/repositories/offline_repository.dart';
+import '../../../../data/services/background_service.dart';
+import '../../../../data/utils/video_range_label.dart';
+import '../../../../data/viewmodels/item_detail_view_model.dart';
+import '../../../../l10n/app_localizations.dart';
+import '../../../../playback/hdr_stream_capability.dart';
+import '../../../../playback/known_defects.dart';
+import '../../../../preference/preference_constants.dart';
+import '../../../../preference/user_preferences.dart';
+import '../../../../util/audio_labels.dart';
+import '../../../../util/clock_format.dart';
+import '../../../../util/overview_text.dart';
+import '../../../../util/platform_detection.dart';
+import '../../../widgets/adaptive/sf_symbol.dart';
+import '../../../widgets/focus/focusable_button.dart';
+import '../../../widgets/overlay_sheet.dart';
+import '../detail_buttons.dart';
+
+class _DolbyVisionPlayDecision {
+  final bool forceTranscode;
+  final DolbyVisionFallbackBehavior? rememberBehavior;
+
+  const _DolbyVisionPlayDecision({
+    required this.forceTranscode,
+    this.rememberBehavior,
+  });
+}
 
 /// One picker from [DetailActionBarState.trackChoices]: which it is, and
 /// the track or version it's set to.
@@ -102,7 +134,7 @@ _showDolbyVisionDirectPlayStartupFailureDecisionDialog(
   return PlaybackStartupRecoveryDecision.abortPlayback;
 }
 
-Future<bool> _runWithDolbyVisionStartupFallbackPrompt(
+Future<bool> runWithDolbyVisionStartupFallbackPrompt(
   BuildContext context,
   PlaybackManager manager,
   Future<void> Function() playAction,
@@ -237,7 +269,7 @@ Future<_DolbyVisionPlayDecision?> _showDolbyVisionFallbackDecisionDialog(
 
 /// Only a version the viewer picked is pinned, so Silo can still fall back
 /// from a default this device can't play.
-bool _isPickedVersion(ItemDetailViewModel viewModel, String? mediaSourceId) =>
+bool isPickedVersion(ItemDetailViewModel viewModel, String? mediaSourceId) =>
     mediaSourceId != null && mediaSourceId == viewModel.pickedMediaSourceId;
 
 Future<bool> _anyItemHasCompletedDownload(
@@ -255,7 +287,6 @@ Future<bool> _anyItemHasCompletedDownload(
 
 /// Only a playlist with no backdrop of its own borrows its first track's art,
 /// so one set through Change Artwork wins.
-@visibleForTesting
 bool usesFirstTrackBackdrop(AggregatedItem item, List<AggregatedItem> tracks) =>
     item.type == 'Playlist' &&
     tracks.isNotEmpty &&
@@ -263,14 +294,12 @@ bool usesFirstTrackBackdrop(AggregatedItem item, List<AggregatedItem> tracks) =>
 
 /// A reload after Change Artwork keeps the item's id but brings new image tags,
 /// so the page picks its backdrop again when either changes.
-@visibleForTesting
 String detailBackdropKey(BackgroundService backgrounds, AggregatedItem item) =>
     '${item.id}|${backgrounds.backdropUrlsFor(item).join('|')}';
 
 /// [queue] with [parts] playing right after [target], or unchanged when the
 /// target isn't the item at [startIndex]. Public for its tests. Every
 /// production caller lives in this file.
-@visibleForTesting
 List<AggregatedItem> queueWithAdditionalParts(
   List<AggregatedItem> queue, {
   required int startIndex,
@@ -290,7 +319,6 @@ List<AggregatedItem> queueWithAdditionalParts(
 /// The Audio and AudioBook items in an audiobook file's folder. A folder
 /// holding many books can outlast the request timeout, so a failed lookup
 /// returns nothing and the file plays on its own.
-@visibleForTesting
 Future<List<dynamic>> audiobookSiblingsRaw(
   ItemsApi itemsApi,
   String parentId, {
@@ -333,7 +361,6 @@ Future<List<dynamic>> audiobookSiblingsRaw(
 /// Whether Android TV playback of [queue] must stream a Dolby Vision
 /// transcode instead of direct playing the original. Public and annotated for
 /// the gate regression tests; every production caller lives in this file.
-@visibleForTesting
 Future<bool> shouldForceTranscodeForDolbyVisionQueue(
   BuildContext context,
   List<AggregatedItem> queue, {
@@ -564,7 +591,7 @@ String? channelLayoutFromStreams(List<Map<String, dynamic>> streams) {
   return null;
 }
 
-bool _showsEpisodeOverview(AggregatedItem episode, UserPreferences prefs) =>
+bool showsEpisodeOverview(AggregatedItem episode, UserPreferences prefs) =>
     episode.overview != null &&
     !hidesMediaDescription(
       itemType: episode.type,
@@ -599,12 +626,12 @@ String? bookAuthorName(AggregatedItem item) {
   return null;
 }
 
-bool _isReadableBookItem(AggregatedItem item) {
+bool isReadableBookItem(AggregatedItem item) {
   final mediaType = item.rawData['MediaType'] as String?;
   return item.type == 'Book' && mediaType != 'Audio';
 }
 
-bool _isAudiobookCollectionItem(AggregatedItem item) {
+bool isAudiobookCollectionItem(AggregatedItem item) {
   if (item.type == 'AudioBook') return true;
 
   final genres =
@@ -616,7 +643,7 @@ bool _isAudiobookCollectionItem(AggregatedItem item) {
   return genres.any((g) => g.contains('audiobook') || g.contains('audio book'));
 }
 
-bool _isDownloadable(String? type) {
+bool isDownloadable(String? type) {
   return type == 'Movie' ||
       type == 'Audio' ||
       type == 'AudioBook' ||
@@ -640,7 +667,6 @@ int detailGroupWeight(Iterable<String> names) =>
 /// gets the spelled out label, since a bare number says nothing on its own.
 ///
 /// Public for the title tests. Every production caller lives in this file.
-@visibleForTesting
 String episodeCardTitle(BuildContext context, String name, int? number) {
   if (name.isEmpty) {
     return number == null

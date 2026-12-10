@@ -1,4 +1,8 @@
-part of '../item_detail_screen.dart';
+import 'package:flutter/material.dart';
+
+import '../detail_buttons.dart';
+import 'detail_button_faces.dart';
+import 'detail_button_style.dart';
 
 /// Stable identity for an action in [DetailActionBar], used to keep focus
 /// nodes and widget elements attached to the same action when earlier buttons
@@ -196,7 +200,7 @@ class DetailActionItem {
         suppressAutoScrollToTop: suppressAutoScrollToTop,
       );
     }
-    return _DetailActionButton(
+    return DetailActionButton(
       style: style,
       label: label,
       icon: icon,

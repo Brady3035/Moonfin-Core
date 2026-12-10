@@ -1,4 +1,4 @@
-part of '../item_detail_screen.dart';
+part of 'detail_action_controller.dart';
 
 mixin _DetailTrackAndServerActions on _DetailActionCore {
   void _syncAudioSelectionFromActivePlayback() {
@@ -15,7 +15,7 @@ mixin _DetailTrackAndServerActions on _DetailActionCore {
     }
   }
 
-  List<Map<String, dynamic>> _streamsForTrackSelectors(
+  List<Map<String, dynamic>> streamsForTrackSelectors(
     AggregatedItem item,
     Map<String, dynamic>? selectedSource,
   ) {
@@ -31,12 +31,12 @@ mixin _DetailTrackAndServerActions on _DetailActionCore {
     return mediaStreamsForItem(item, selectedSource);
   }
 
-  void _openSubtitleSelector(BuildContext context, AggregatedItem item) {
+  void openSubtitleSelector(BuildContext context, AggregatedItem item) {
     final selectedSource = selectedMediaSourceForItem(
       item,
       host.selectedMediaSourceId,
     );
-    final selectorStreams = _streamsForTrackSelectors(item, selectedSource);
+    final selectorStreams = streamsForTrackSelectors(item, selectedSource);
     final subtitleStreams = selectorStreams
         .where((s) => s['Type'] == 'Subtitle')
         .toList();
@@ -64,7 +64,7 @@ mixin _DetailTrackAndServerActions on _DetailActionCore {
     return manager.subtitleStreamIndex;
   }
 
-  int? _effectiveAudioStreamIndex(List<Map<String, dynamic>> audioStreams) {
+  int? effectiveAudioStreamIndex(List<Map<String, dynamic>> audioStreams) {
     if (_selectedAudioIndex != null) {
       return _selectedAudioIndex;
     }
@@ -98,7 +98,7 @@ mixin _DetailTrackAndServerActions on _DetailActionCore {
     AggregatedItem? item,
   }) {
     final prefs = GetIt.instance<UserPreferences>();
-    final audioStreamIndex = _effectiveAudioStreamIndex(audioStreams);
+    final audioStreamIndex = effectiveAudioStreamIndex(audioStreams);
     String? activeAudioLanguage;
     if (audioStreamIndex != null) {
       final activeAudioStream = audioStreams.firstWhere(
@@ -153,12 +153,12 @@ mixin _DetailTrackAndServerActions on _DetailActionCore {
     );
   }
 
-  void _showAudioSelector(
+  void showAudioSelector(
     BuildContext context,
     List<Map<String, dynamic>> streams,
   ) async {
     _syncAudioSelectionFromActivePlayback();
-    final effectiveAudioIndex = _effectiveAudioStreamIndex(streams);
+    final effectiveAudioIndex = effectiveAudioStreamIndex(streams);
     final currentIdx = effectiveAudioIndex != null
         ? streams.indexWhere((s) => s['Index'] == effectiveAudioIndex)
         : streams.indexWhere((s) => s['IsDefault'] == true);
@@ -189,7 +189,7 @@ mixin _DetailTrackAndServerActions on _DetailActionCore {
     }
   }
 
-  bool _canDownloadRemoteSubtitles(AggregatedItem item) {
+  bool canDownloadRemoteSubtitles(AggregatedItem item) {
     final user = GetIt.instance<UserRepository>().currentUser;
     final mediaType = item.rawData['MediaType'] as String?;
     final isAudio =
@@ -201,7 +201,7 @@ mixin _DetailTrackAndServerActions on _DetailActionCore {
     return (user?.canManageSubtitles ?? false) &&
         item.mediaSources.isNotEmpty &&
         item.type != 'Photo' &&
-        !_isReadableBookItem(item) &&
+        !isReadableBookItem(item) &&
         !isAudio;
   }
 
@@ -402,7 +402,7 @@ mixin _DetailTrackAndServerActions on _DetailActionCore {
   ) async {
     final prefs = GetIt.instance<UserPreferences>();
     _syncSubtitleSelectionFromActivePlayback();
-    final canDownloadRemote = _canDownloadRemoteSubtitles(item);
+    final canDownloadRemote = canDownloadRemoteSubtitles(item);
     final displayStreams = sortedSubtitleStreams(streams);
     final effectiveSubtitleIndex = _effectiveSubtitleStreamIndex(
       streams,
@@ -477,7 +477,7 @@ mixin _DetailTrackAndServerActions on _DetailActionCore {
     }
   }
 
-  void _showVersionSelector(
+  void showVersionSelector(
     BuildContext context,
     List<Map<String, dynamic>> sources,
   ) async {
@@ -515,7 +515,7 @@ mixin _DetailTrackAndServerActions on _DetailActionCore {
   /// device allows, which is what isOffered is for. Kids Mode hands the
   /// screen to someone else entirely, so it offers its own fixed set rather
   /// than whatever the parent switched off for themselves.
-  bool Function(DetailButton) _buttonVisibility() {
+  bool Function(DetailButton) buttonVisibility() {
     final prefs = GetIt.instance<UserPreferences>();
     final hidden = prefs.get(UserPreferences.kidsModeEnabled)
         ? const <String>{}
@@ -537,10 +537,10 @@ mixin _DetailTrackAndServerActions on _DetailActionCore {
       item,
       host.selectedMediaSourceId,
     );
-    final streams = _streamsForTrackSelectors(item, source);
+    final streams = streamsForTrackSelectors(item, source);
     final audio = streams.where((s) => s['Type'] == 'Audio').toList();
     final subtitles = streams.where((s) => s['Type'] == 'Subtitle').toList();
-    final shows = _buttonVisibility();
+    final shows = buttonVisibility();
     String nameOf(Map<String, dynamic> stream) =>
         stream['DisplayTitle'] as String? ??
         stream['Language'] as String? ??
@@ -555,10 +555,10 @@ mixin _DetailTrackAndServerActions on _DetailActionCore {
     final choices = <DetailTrackChoice>[];
     if (audio.length > 1 && shows(DetailButton.audio)) {
       final current =
-          byIndex(audio, _effectiveAudioStreamIndex(audio)) ?? audio.first;
+          byIndex(audio, effectiveAudioStreamIndex(audio)) ?? audio.first;
       choices.add(DetailTrackChoice(DetailButton.audio, nameOf(current)));
     }
-    if ((subtitles.isNotEmpty || _canDownloadRemoteSubtitles(item)) &&
+    if ((subtitles.isNotEmpty || canDownloadRemoteSubtitles(item)) &&
         shows(DetailButton.subtitles)) {
       final current = byIndex(
         subtitles,
@@ -622,7 +622,7 @@ mixin _DetailTrackAndServerActions on _DetailActionCore {
 
   /// Lists the servers holding [copies] of [item]'s title, and opens the
   /// picked one's copy in place of this page.
-  Future<void> _switchServer(
+  Future<void> switchServer(
     BuildContext context,
     AggregatedItem item,
     List<AggregatedItem> copies,
@@ -651,17 +651,17 @@ mixin _DetailTrackAndServerActions on _DetailActionCore {
           item,
           host.selectedMediaSourceId,
         );
-        _showAudioSelector(
+        showAudioSelector(
           host.context,
-          _streamsForTrackSelectors(
+          streamsForTrackSelectors(
             item,
             source,
           ).where((s) => s['Type'] == 'Audio').toList(),
         );
       case DetailButton.subtitles:
-        _openSubtitleSelector(host.context, item);
+        openSubtitleSelector(host.context, item);
       case DetailButton.version:
-        _showVersionSelector(host.context, item.mediaSources);
+        showVersionSelector(host.context, item.mediaSources);
       default:
         break;
     }

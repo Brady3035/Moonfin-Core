@@ -1,4 +1,10 @@
-part of '../item_detail_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:server_core/server_core.dart';
+
+import '../../../../data/models/aggregated_item.dart';
+import '../../../../preference/user_preferences.dart';
+import '../../../../util/original_title.dart';
+import '../../../widgets/logo_view.dart';
 
 /// Resolved logo identity for a detail screen header.
 class DetailResolvedLogo {

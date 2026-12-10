@@ -458,7 +458,7 @@ void main() {
     // All's own row scrolls sideways instead of folding into More.
     expect(
       find.byWidgetPredicate(
-        (w) => '${w.runtimeType}' == '_HorizontalActionRow',
+        (w) => '${w.runtimeType}' == 'HorizontalActionRow',
       ),
       findsNothing,
     );

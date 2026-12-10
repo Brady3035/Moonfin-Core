@@ -1,4 +1,11 @@
-part of '../item_detail_screen.dart';
+import 'package:flutter/widgets.dart';
+import 'package:get_it/get_it.dart';
+import 'package:go_router/go_router.dart';
+import 'package:server_core/server_core.dart';
+
+import '../../../../data/models/aggregated_item.dart';
+import '../../../../data/services/media_server_client_factory.dart';
+import '../../../navigation/destinations.dart';
 
 /// Shared navigation helpers used across all detail screen styles.
 abstract final class DetailNavigator {

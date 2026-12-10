@@ -1,6 +1,18 @@
-part of '../item_detail_screen.dart';
 
-class _OverviewText extends StatelessWidget {
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:get_it/get_it.dart';
+import 'package:moonfin_design/moonfin_design.dart';
+
+import '../../../../l10n/app_localizations.dart';
+import '../../../../preference/preference_constants.dart';
+import '../../../../preference/user_preferences.dart';
+import '../../../../util/focus/dpad_keys.dart';
+import '../../../../util/overview_text.dart';
+import '../detail_layout_metrics.dart';
+import 'detail_focus_helpers.dart';
+
+class OverviewText extends StatelessWidget {
   final String text;
   final TextStyle? style;
   final TextAlign? textAlign;
@@ -10,7 +22,8 @@ class _OverviewText extends StatelessWidget {
   final VoidCallback? onArrowLeft;
   final VoidCallback? onCollapse;
 
-  const _OverviewText({
+  const OverviewText({
+    super.key,
     required this.text,
     this.style,
     this.textAlign,
@@ -35,7 +48,7 @@ class _OverviewText extends StatelessWidget {
           style ??
           Theme.of(context).textTheme.bodyLarge?.copyWith(
             color: AppColorScheme.onBackground,
-            shadows: _textShadows,
+            shadows: detailTextShadows,
             height: 1.5,
           ),
       textAlign: textAlign,
@@ -109,7 +122,7 @@ class _ExpandableBiographyState extends State<ExpandableBiography> {
     if (DetailFocusHelpers.hasNavbarFocusTarget) {
       final scrollable = Scrollable.maybeOf(context);
       if (scrollable != null) {
-        _animateScrollToTop(scrollable.position);
+        animateScrollToTop(scrollable.position);
       }
       return DetailFocusHelpers.focusNavbar();
     }
@@ -178,7 +191,7 @@ class _ExpandableBiographyState extends State<ExpandableBiography> {
         widget.style ??
         Theme.of(context).textTheme.bodyLarge?.copyWith(
           color: Colors.white.withValues(alpha: 0.9),
-          shadows: _textShadows,
+          shadows: detailTextShadows,
           height: 1.5,
         );
     final l10n = AppLocalizations.of(context);

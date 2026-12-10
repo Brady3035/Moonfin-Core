@@ -285,7 +285,7 @@ class DetailEpisodeCardState extends State<DetailEpisodeCard>
                                 slot: AnimeMarkerPlacement.below,
                                 padding: const EdgeInsets.only(top: 4),
                               ),
-                              if (_showsEpisodeOverview(episode, prefs)) ...[
+                              if (showsEpisodeOverview(episode, prefs)) ...[
                                 const SizedBox(height: 4),
                                 Text(
                                   episode.overview!,

@@ -1,4 +1,21 @@
-part of '../item_detail_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:get_it/get_it.dart';
+import 'package:moonfin_design/moonfin_design.dart';
+import 'package:server_core/server_core.dart';
+
+import '../../../../data/models/aggregated_item.dart';
+import '../../../../data/repositories/offline_repository.dart';
+import '../../../../data/services/download_service.dart';
+import '../../../../l10n/app_localizations.dart';
+import '../../../../preference/user_preferences.dart';
+import '../../../../util/artwork_request_size.dart';
+import '../../../widgets/adaptive/sf_symbol.dart';
+import '../../../widgets/bounded_network_image.dart';
+import '../../../widgets/media_badge.dart';
+import '../../../widgets/offline_aware_image.dart';
+import '../../../widgets/seerr/seerr_image_urls.dart';
+import '../detail_episode_images.dart';
+import '../detail_layout_metrics.dart';
 
 class _DownloadedBadge extends StatefulWidget {
   final String itemId;
@@ -165,16 +182,20 @@ class DetailPosterImage extends StatelessWidget {
   }
 }
 
-class _EpisodeThumbnail extends StatelessWidget {
+class EpisodeThumbnail extends StatelessWidget {
   final AggregatedItem item;
   final ImageApi imageApi;
 
-  const _EpisodeThumbnail({required this.item, required this.imageApi});
+  const EpisodeThumbnail({
+    super.key,
+    required this.item,
+    required this.imageApi,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final isMobile = !_useDesktopDetailLayout(context);
-    final desktopScale = _desktopUiScale();
+    final isMobile = !useDesktopDetailLayout(context);
+    final desktopScale = detailDesktopScale();
     final w = isMobile ? 200.0 : 280.0 * desktopScale;
     final h = isMobile ? 113.0 : 158.0 * desktopScale;
     final dpr = MediaQuery.devicePixelRatioOf(context);

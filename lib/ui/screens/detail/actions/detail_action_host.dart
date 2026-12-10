@@ -1,4 +1,7 @@
-part of '../item_detail_screen.dart';
+import 'package:flutter/widgets.dart';
+
+import '../../../../data/models/aggregated_item.dart';
+import '../../../../data/viewmodels/item_detail_view_model.dart';
 
 /// What the detail action logic needs from the widget it acts for: a context
 /// to show dialogs and push routes from, whether that widget is still

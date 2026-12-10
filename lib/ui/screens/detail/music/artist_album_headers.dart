@@ -288,9 +288,9 @@ class _AlbumActions extends StatelessWidget {
   Widget _buildActions(BuildContext context, bool hasDownloadedTracks) {
     final l10n = AppLocalizations.of(context);
     final hasPlay = tracks.isNotEmpty;
-    final rawButtons = <_DetailActionButton>[
+    final rawButtons = <DetailActionButton>[
       if (hasPlay) ...[
-        _DetailActionButton(
+        DetailActionButton(
           label: l10n.play,
           icon: Icons.play_arrow,
           focusNode: playFocusNode,
@@ -308,7 +308,7 @@ class _AlbumActions extends StatelessWidget {
           },
         ),
         if (tracks.length > 1)
-          _DetailActionButton(
+          DetailActionButton(
             label: l10n.shuffle,
             icon: Icons.shuffle,
             onArrowDown: onPlayDown,
@@ -319,28 +319,28 @@ class _AlbumActions extends StatelessWidget {
           ),
       ],
       if (onDownloadAll != null && hasPlay)
-        _DetailActionButton(
+        DetailActionButton(
           label: l10n.download,
           icon: Icons.download_for_offline,
           onArrowDown: onPlayDown,
           onPressed: onDownloadAll!,
         ),
       if (onDeleteDownloaded != null && hasDownloadedTracks)
-        _DetailActionButton(
+        DetailActionButton(
           label: l10n.deleteDownloaded,
           icon: Icons.delete_sweep,
           onArrowDown: onPlayDown,
           onPressed: onDeleteDownloaded!,
         ),
       if (onDeletePlaylist != null)
-        _DetailActionButton(
+        DetailActionButton(
           label: l10n.delete,
           icon: Icons.delete_outline,
           onArrowDown: onPlayDown,
           onPressed: onDeletePlaylist!,
         ),
       if (showAddToPlaylist)
-        _DetailActionButton(
+        DetailActionButton(
           label: l10n.playlist,
           icon: Icons.playlist_add,
           onArrowDown: onPlayDown,
@@ -354,7 +354,7 @@ class _AlbumActions extends StatelessWidget {
 
     if (!hasPlay && rawButtons.isNotEmpty) {
       final first = rawButtons.first;
-      rawButtons[0] = _DetailActionButton(
+      rawButtons[0] = DetailActionButton(
         label: first.label,
         icon: first.icon,
         iconBuilder: first.iconBuilder,
@@ -378,7 +378,7 @@ class _AlbumActions extends StatelessWidget {
     for (var i = 0; i < rawButtons.length; i++) {
       final btn = rawButtons[i];
       processedButtons.add(
-        _DetailActionButton(
+        DetailActionButton(
           label: btn.label,
           icon: btn.icon,
           onPressed: btn.onPressed,
@@ -398,12 +398,14 @@ class _AlbumActions extends StatelessWidget {
       );
     }
 
-    return Center(
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 12,
-        alignment: WrapAlignment.center,
-        children: processedButtons,
+    return DetailActionRowScope(
+      child: Center(
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 12,
+          alignment: WrapAlignment.center,
+          children: processedButtons,
+        ),
       ),
     );
   }

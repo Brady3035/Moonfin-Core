@@ -1,4 +1,21 @@
-part of '../item_detail_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:moonfin_design/moonfin_design.dart';
+
+import '../../../../data/models/aggregated_item.dart';
+import '../../../../data/models/upcoming_episode_info.dart';
+import '../../../../data/viewmodels/item_detail_view_model.dart';
+import '../../../../data/viewmodels/seerr_media_detail_view_model.dart';
+import '../../../../l10n/app_localizations.dart';
+import '../../../../preference/detail_metadata_layout.dart';
+import '../../../../preference/user_preferences.dart';
+import '../../../../util/date_format_util.dart';
+import '../../../../util/playback_time_label.dart';
+import '../../../widgets/seerr/seerr_item_status.dart';
+import '../../../widgets/seerr/seerr_status_pill.dart';
+import '../../../widgets/separated_wrap.dart';
+import '../../../widgets/status_pill.dart';
+import '../upcoming_episode_badge.dart';
+import 'detail_media_helpers.dart';
 
 /// How an Episode's `S#E#` label is formatted inside the metadata line.
 enum DetailEpisodeCodeStyle {

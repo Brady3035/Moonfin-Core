@@ -59,6 +59,15 @@ bool detailIsCompact(BuildContext context) =>
     (PlatformDetection.useMobileUi ||
         MediaQuery.sizeOf(context).width < kDetailCompactBreakpoint);
 
+const List<Shadow> detailTextShadows = [
+  Shadow(blurRadius: 4, color: Colors.black54),
+];
+
+/// The UI scale the modern buttons are drawn at. A compact layout keeps its
+/// fixed sizes like the rest of the screen does.
+double detailModernButtonScale(BuildContext context) =>
+    detailIsCompact(context) ? 1.0 : detailDesktopScale();
+
 /// Whether the Classic style draws its two column header. A phone held
 /// sideways gets the desktop header once it's wide enough to fit one.
 bool useDesktopDetailLayout(BuildContext context) {

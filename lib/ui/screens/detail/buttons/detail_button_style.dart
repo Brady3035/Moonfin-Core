@@ -1,5 +1,3 @@
-part of '../item_detail_screen.dart';
-
 /// Visual face drawn for buttons in a [DetailActionBar].
 enum DetailButtonFaceKind {
   /// Classic square icon tile with label underneath.

@@ -1,6 +1,6 @@
 // Pins the queue the detail screen's Play, Resume and Shuffle hand to the
 // player for each item type, so moving the playback code out of
-// DetailActionButtonsState can't change it unnoticed.
+// DetailActionBarState can't change it unnoticed.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -301,21 +301,21 @@ void main() {
 
   /// Loads [raw] as the detail item and pumps its action row under a router
   /// with a stub player route. Returns the row's state.
-  Future<DetailActionButtonsState> pumpRow(
+  Future<DetailActionBarState> pumpRow(
     WidgetTester tester,
     _ItemsApi api,
   ) async {
     await pumpPage(
       tester,
       api,
-      (vm) => DetailActionButtons(
+      (vm) => DetailActionBar(
         viewModel: vm,
         itemId: vm.item!.id,
         onSelectedMediaSourceChanged: (_) {},
         maxVisibleButtonsOverride: 99,
       ),
     );
-    return tester.state(find.byType(DetailActionButtons));
+    return tester.state(find.byType(DetailActionBar));
   }
 
   /// Runs [start], pumping frames and real async time until playback is
@@ -530,7 +530,7 @@ void main() {
       api,
       (vm) => vm.item == null
           ? const SizedBox.shrink()
-          : DetailActionButtons(
+          : DetailActionBar(
               viewModel: vm,
               itemId: vm.item!.id,
               onSelectedMediaSourceChanged: (_) {},

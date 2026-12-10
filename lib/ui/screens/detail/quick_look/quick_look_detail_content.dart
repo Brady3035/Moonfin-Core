@@ -517,13 +517,14 @@ class _QuickLookDetailContentState extends State<QuickLookDetailContent>
   Widget _actions(bool landscape) {
     // Play, four circles and the ellipsis are what fit across the drawer.
     final prefLimit = widget.prefs.get(UserPreferences.detailButtonsMaxVisible);
-    final buttons = DetailActionButtons(
+    final buttons = DetailActionBar(
       key: actionsKey,
       controller: pageActions,
       viewModel: _vm,
       itemId: _vm.item?.id,
       selectedMediaSourceId: widget.selectedMediaSourceId,
       onSelectedMediaSourceChanged: widget.onSelectedMediaSourceChanged,
+      style: DetailButtonStyle.quickLook(landscape: landscape),
       tvPlayFocusNode: widget.initialFocusNode,
       upTarget: actionsUpProxy,
       downTarget: _stops.firstOrNull,
@@ -531,19 +532,13 @@ class _QuickLookDetailContentState extends State<QuickLookDetailContent>
         _enter(target);
         return KeyEventResult.handled;
       },
-      modernStyle: true,
-      fullWidthPrimary: !landscape,
-      overflowAsMenu: true,
       maxVisibleButtonsOverride: DetailButtonCapacity.resolveMaxVisible(
         prefLimit: prefLimit,
         autoCap: 6,
         hardCap: true,
       ),
-      capsAll: true,
       actionsExpanded: widget.actionsExpanded,
       onActionsExpandedChanged: widget.onActionsExpandedChanged,
-      omitTrackButtons: true,
-      labelsUnderCircles: landscape,
     );
 
     return Column(

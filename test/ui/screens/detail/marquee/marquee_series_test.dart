@@ -437,7 +437,7 @@ void main() {
         .widget<AnimatedOpacity>(
           find
               .ancestor(
-                of: find.byType(DetailActionButtons),
+                of: find.byType(DetailActionBar),
                 matching: find.byType(AnimatedOpacity),
               )
               .first,
@@ -1049,7 +1049,7 @@ void main() {
     expect(find.text('E2 · Episode 2.2'), findsOneWidget);
     // The show stays in the hero.
     expect(find.text('Remember my name.'), findsOneWidget);
-    final strips = find.byType(DetailActionButtons, skipOffstage: false);
+    final strips = find.byType(DetailActionBar, skipOffstage: false);
     final before = strips.evaluate().length;
 
     // The row: the episode's sheet, its strip once the episode is in.
@@ -1064,7 +1064,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(MarqueeEpisodeSheet),
-        matching: find.byType(DetailActionButtons),
+        matching: find.byType(DetailActionBar),
       ),
       findsOneWidget,
     );
@@ -1462,7 +1462,7 @@ void main() {
     final synopsis = tester.getTopLeft(find.text('Carl and Donut go down.'));
     final kicker = tester.getBottomLeft(find.text('NOW PLAYING'));
     expect(synopsis.dx, greaterThan(kicker.dx + 100));
-    Offset strip() => tester.getTopLeft(find.byType(DetailActionButtons));
+    Offset strip() => tester.getTopLeft(find.byType(DetailActionBar));
     final before = strip();
     expect(find.text('The Anarchist'), findsOneWidget);
 
@@ -1554,7 +1554,7 @@ void main() {
     });
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
-    Offset strip() => tester.getTopLeft(find.byType(DetailActionButtons));
+    Offset strip() => tester.getTopLeft(find.byType(DetailActionBar));
     final before = strip();
 
     await tester.tap(
@@ -2251,7 +2251,7 @@ void main() {
             matching: find.byType(DecoratedBox),
           )
           .first;
-      final strip = tester.getRect(find.byType(DetailActionButtons).first);
+      final strip = tester.getRect(find.byType(DetailActionBar).first);
       // The bar ends no further right than the strip of buttons under it.
       expect(tester.getRect(bar).right, lessThanOrEqualTo(strip.right + 1));
 
@@ -2324,7 +2324,7 @@ void main() {
     itemsApi.pending['ep-2-2']!.complete(episode(2, 2));
     await tester.pump(const Duration(milliseconds: 600));
     expect(
-      find.descendant(of: sheet, matching: find.byType(DetailActionButtons)),
+      find.descendant(of: sheet, matching: find.byType(DetailActionBar)),
       findsOneWidget,
     );
 

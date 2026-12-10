@@ -93,11 +93,11 @@ void main() {
             alignment: Alignment.topLeft,
             child: SizedBox(
               width: width,
-              child: DetailActionButtons(
+              child: DetailActionBar(
                 viewModel: vm,
                 itemId: 'movie-1',
                 onSelectedMediaSourceChanged: (_) {},
-                modernStyle: true,
+                style: DetailButtonStyle.modernLandscape,
               ),
             ),
           ),
@@ -115,7 +115,7 @@ void main() {
     // one ends, then just wide enough for that and no more.
     await pumpRow(tester, 1200);
     final buttons = find.descendant(
-      of: find.byType(DetailActionButtons),
+      of: find.byType(DetailActionBar),
       matching: find.byType(MouseRegion),
     );
     final last = buttons.evaluate().length - 1;
@@ -157,7 +157,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     final circle = find
         .descendant(
-          of: find.byType(DetailActionButtons),
+          of: find.byType(DetailActionBar),
           matching: find.byType(AnimatedContainer),
         )
         .last;

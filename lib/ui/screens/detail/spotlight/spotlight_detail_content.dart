@@ -46,7 +46,8 @@ import '../../../widgets/top_toolbar.dart';
 import '../detail_layout_metrics.dart';
 import '../item_detail_screen.dart'
     show
-        DetailActionButtons,
+        DetailActionBar,
+        DetailButtonStyle,
         DetailButtonCapacity,
         ExpandableBiography,
         PersonDates,
@@ -1251,18 +1252,19 @@ class _SpotlightDetailContentState extends State<SpotlightDetailContent> {
     );
     final overflowAsMenu = prefLimit != -1;
 
-    return DetailActionButtons(
+    return DetailActionBar(
       viewModel: _vm,
       itemId: item.id,
       selectedMediaSourceId: widget.selectedMediaSourceId,
       onSelectedMediaSourceChanged: widget.onSelectedMediaSourceChanged,
+      style: DetailButtonStyle.spotlight(
+        landscape: _landscape,
+        overflowAsMenu: overflowAsMenu,
+      ),
       tvPlayFocusNode: widget.initialFocusNode,
       upTarget: _overviewFocusNode,
       downTarget: firstCardNode,
       autoPlay: widget.autoPlay,
-      modernStyle: true,
-      fullWidthPrimary: !_landscape,
-      overflowAsMenu: overflowAsMenu,
       maxVisibleButtonsOverride: maxVisibleOverride,
       rowMaxWidth: _landscape
           ? SpotlightLandscapeLayout.heroWidthFor(MediaQuery.sizeOf(context))

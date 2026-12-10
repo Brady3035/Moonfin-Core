@@ -77,13 +77,14 @@ void main() {
     supportedLocales: const [Locale('en')],
     home: Scaffold(
       body: SingleChildScrollView(
-        child: DetailActionButtons(
+        child: DetailActionBar(
           viewModel: vm,
           itemId: 'movie-1',
           onSelectedMediaSourceChanged: (_) {},
-          modernStyle: true,
-          labelsUnderCircles: labelsUnderCircles,
-          fullWidthPrimary: fullWidthPrimary,
+          style: DetailButtonStyle.modern(
+            labelsUnderCircles: labelsUnderCircles,
+            fullWidthPrimary: fullWidthPrimary,
+          ),
         ),
       ),
     ),
@@ -187,7 +188,7 @@ void main() {
     PlatformDetection.setInterfaceLayout(InterfaceLayout.phone);
     await pumpButtons(tester, actionsSettled: false);
 
-    final row = find.byType(DetailActionButtons);
+    final row = find.byType(DetailActionBar);
     final opacity = tester.widget<AnimatedOpacity>(
       find.descendant(of: row, matching: find.byType(AnimatedOpacity)).first,
     );

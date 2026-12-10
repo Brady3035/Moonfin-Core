@@ -451,13 +451,17 @@ class _StageDetailContentState extends State<StageDetailContent>
     // sit under Play, so Down tries the button below before leaving the row.
     final downProxy = pageNode('actions-down');
 
-    final buttons = DetailActionButtons(
+    final buttons = DetailActionBar(
       key: actionsKey,
       controller: pageActions,
       viewModel: _vm,
       itemId: _vm.item?.id,
       selectedMediaSourceId: widget.selectedMediaSourceId,
       onSelectedMediaSourceChanged: widget.onSelectedMediaSourceChanged,
+      style: DetailButtonStyle.stage(
+        landscape: landscape,
+        kidsMode: kidsMode,
+      ),
       tvPlayFocusNode: widget.initialFocusNode,
       upTarget: actionsUpProxy,
       downTarget: downProxy,
@@ -478,17 +482,10 @@ class _StageDetailContentState extends State<StageDetailContent>
       onArrowRightAtEnd: landscape && _beside.isNotEmpty
           ? () => _go(_besideStops.firstOrNull)
           : null,
-      modernStyle: true,
-      fullWidthPrimary: true,
       rowMaxWidth: landscape ? columnWidth : null,
-      overflowAsMenu: !kidsMode,
       maxVisibleButtonsOverride: maxVisible,
-      capsAll: true,
       actionsExpanded: widget.actionsExpanded,
       onActionsExpandedChanged: widget.onActionsExpandedChanged,
-      omitTrackButtons: true,
-      omitDownloads: true,
-      labelsUnderCircles: landscape,
     );
 
     return Column(

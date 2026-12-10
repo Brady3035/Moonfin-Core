@@ -272,7 +272,7 @@ class _DetailContentState extends State<_DetailContent> {
   double _sectionFocusAlignment(FocusNode target) {
     final primaryContext = FocusManager.instance.primaryFocus?.context;
     final fromActionButtons =
-        primaryContext?.findAncestorWidgetOfExactType<DetailActionButtons>() !=
+        primaryContext?.findAncestorWidgetOfExactType<DetailActionBar>() !=
         null;
     if (!fromActionButtons) {
       return 0.2;
@@ -896,7 +896,7 @@ class _DetailContentState extends State<_DetailContent> {
     ];
 
     return [
-      DetailActionButtons(
+      DetailActionBar(
         viewModel: viewModel,
         itemId: viewModel.item?.id,
         selectedMediaSourceId: selectedMediaSourceId,
@@ -1101,7 +1101,7 @@ class _DetailContentState extends State<_DetailContent> {
         ],
       ),
       const SizedBox(height: 20),
-      DetailActionButtons(
+      DetailActionBar(
         viewModel: viewModel,
         itemId: viewModel.item?.id,
         selectedMediaSourceId: selectedMediaSourceId,
@@ -1487,7 +1487,7 @@ class _DetailContentState extends State<_DetailContent> {
     ];
 
     return [
-      DetailActionButtons(
+      DetailActionBar(
         viewModel: viewModel,
         itemId: viewModel.item?.id,
         selectedMediaSourceId: selectedMediaSourceId,
@@ -1667,7 +1667,7 @@ class _DetailContentState extends State<_DetailContent> {
     ];
 
     return [
-      DetailActionButtons(
+      DetailActionBar(
         viewModel: viewModel,
         itemId: viewModel.item?.id,
         selectedMediaSourceId: selectedMediaSourceId,
@@ -1686,7 +1686,7 @@ class _DetailContentState extends State<_DetailContent> {
   List<Widget> _buildSeasonContent(BuildContext context, AggregatedItem item) {
     final l10n = AppLocalizations.of(context);
     return [
-      DetailActionButtons(
+      DetailActionBar(
         viewModel: viewModel,
         itemId: viewModel.item?.id,
         selectedMediaSourceId: selectedMediaSourceId,
@@ -1795,7 +1795,7 @@ class _DetailContentState extends State<_DetailContent> {
     ];
 
     return [
-      DetailActionButtons(
+      DetailActionBar(
         viewModel: viewModel,
         itemId: viewModel.item?.id,
         selectedMediaSourceId: selectedMediaSourceId,
@@ -2876,7 +2876,7 @@ class _DetailContentState extends State<_DetailContent> {
 
     return [
       if (metadataSpec == null) _NavbarFocusPoint(focusNode: firstFocus),
-      DetailActionButtons(
+      DetailActionBar(
         viewModel: viewModel,
         itemId: viewModel.item?.id,
         selectedMediaSourceId: selectedMediaSourceId,

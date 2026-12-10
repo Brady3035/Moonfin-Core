@@ -4,7 +4,7 @@ part of '../item_detail_screen.dart';
 /// to show dialogs and push routes from, whether that widget is still
 /// mounted, and the page's item and version.
 ///
-/// [DetailActionButtonsState] hosts the controller it makes for itself;
+/// [DetailActionBarState] hosts the controller it makes for itself;
 /// a screen that owns one uses [DetailActionStateHost].
 abstract interface class DetailActionHost {
   BuildContext get context;

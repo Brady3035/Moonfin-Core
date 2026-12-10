@@ -561,13 +561,17 @@ class _PremiereDetailContentState extends State<PremiereDetailContent>
     // Left on Auto, a TV would line up every button it has. Play, four
     // circles and the ellipsis keep the row the width of the title.
     final prefLimit = widget.prefs.get(UserPreferences.detailButtonsMaxVisible);
-    final buttons = DetailActionButtons(
+    final buttons = DetailActionBar(
       key: actionsKey,
       controller: pageActions,
       viewModel: _vm,
       itemId: _vm.item?.id,
       selectedMediaSourceId: widget.selectedMediaSourceId,
       onSelectedMediaSourceChanged: widget.onSelectedMediaSourceChanged,
+      style: DetailButtonStyle.premiere(
+        landscape: landscape,
+        kidsMode: kidsMode,
+      ),
       tvPlayFocusNode: widget.initialFocusNode,
       upTarget: actionsUpProxy,
       downTarget: _stops.firstOrNull,
@@ -575,19 +579,12 @@ class _PremiereDetailContentState extends State<PremiereDetailContent>
         _enter(target);
         return KeyEventResult.handled;
       },
-      modernStyle: true,
-      fullWidthPrimary: !landscape,
-      centerRow: true,
-      overflowAsMenu: !kidsMode,
       maxVisibleButtonsOverride: DetailButtonCapacity.resolveMaxVisible(
         prefLimit: prefLimit,
         autoCap: landscape ? 6 : null,
       ),
       actionsExpanded: widget.actionsExpanded,
       onActionsExpandedChanged: widget.onActionsExpandedChanged,
-      omitTrackButtons: true,
-      omitDownloads: true,
-      labelsUnderCircles: landscape,
     );
 
     return Column(

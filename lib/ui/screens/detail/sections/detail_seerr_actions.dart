@@ -23,10 +23,11 @@ class _EpisodeProgressBar extends StatelessWidget {
 
 /// The request slot for one quality track: Request or Request More, and
 /// nothing when there is nothing left to ask for on that track.
-Widget? _seerrRequestButton(
+DetailActionItem? _seerrRequestAction(
   BuildContext context,
   SeerrMediaDetailViewModel? seerr,
   AppLocalizations l10n, {
+  required DetailActionId id,
   required bool is4k,
   bool qualityToggle = false,
   bool isPrimary = false,
@@ -56,7 +57,8 @@ Widget? _seerrRequestButton(
     hasUnrequestedSeasons: hasUnrequestedSeasons,
   );
   if (action.kind != SeerrRequestActionKind.request) return null;
-  return _DetailActionButton(
+  return DetailActionItem(
+    id: id,
     label: action.label,
     icon: Icons.add,
     isPrimary: isPrimary,
@@ -75,10 +77,11 @@ Widget? _seerrRequestButton(
 /// Takes this track's open request back. Rides in the same arrangement slot
 /// as the track's request button, so an open request on a partially available
 /// series shows Request More and Cancel Request side by side.
-Widget? _seerrCancelButton(
+DetailActionItem? _seerrCancelAction(
   BuildContext context,
   SeerrMediaDetailViewModel? seerr,
   AppLocalizations l10n, {
+  required DetailActionId id,
   required bool is4k,
   bool isPrimary = false,
   FocusNode? focusNode,
@@ -87,7 +90,8 @@ Widget? _seerrCancelButton(
   if (seerr == null) return null;
   final label = seerrCancelLabelFor(seerr.state.quality(is4k: is4k), l10n);
   if (label == null) return null;
-  return _DetailActionButton(
+  return DetailActionItem(
+    id: id,
     label: label,
     icon: Icons.close,
     isPrimary: isPrimary,

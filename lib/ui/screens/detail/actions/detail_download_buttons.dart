@@ -2,6 +2,7 @@ part of '../item_detail_screen.dart';
 
 class _DownloadButton extends StatefulWidget {
   final DetailActionController actions;
+  final DetailButtonStyle style;
   final AggregatedItem item;
 
   /// Reads the track the Audio button shows when Download is pressed, since a
@@ -18,6 +19,7 @@ class _DownloadButton extends StatefulWidget {
 
   const _DownloadButton({
     required this.actions,
+    this.style = DetailButtonStyle.classicTile,
     required this.item,
     this.resolveAudioStreamIndex,
     required this.viewModel,
@@ -159,9 +161,10 @@ class _DownloadButtonState extends State<_DownloadButton> {
         // Forward the focus node and arrow wiring the action row assigns to
         // this slot so the button is reachable by d-pad in every state.
         return _DetailActionButton(
+          style: widget.style,
           label: action.label,
           icon: action.icon,
-          onPressed: action.onPressed,
+          onPressed: action.onPressed ?? () {},
           isActive: action.isActive,
           activeColor: action.activeColor,
           focusNode: widget.focusNode,
@@ -811,6 +814,7 @@ class _DownloadButtonState extends State<_DownloadButton> {
 
 class _DeleteDownloadButton extends StatelessWidget {
   final DetailActionController actions;
+  final DetailButtonStyle style;
   final AggregatedItem item;
   final FocusNode? focusNode;
   final VoidCallback? onFocused;
@@ -822,6 +826,7 @@ class _DeleteDownloadButton extends StatelessWidget {
 
   const _DeleteDownloadButton({
     required this.actions,
+    this.style = DetailButtonStyle.classicTile,
     required this.item,
     this.focusNode,
     this.onFocused,
@@ -837,9 +842,10 @@ class _DeleteDownloadButton extends StatelessWidget {
     final action = actions._deleteDownloadAction(context, item);
     if (action == null) return const SizedBox.shrink();
     return _DetailActionButton(
+      style: style,
       label: action.label,
       icon: action.icon,
-      onPressed: action.onPressed,
+      onPressed: action.onPressed ?? () {},
       isActive: action.isActive,
       activeColor: action.activeColor,
       focusNode: focusNode,
@@ -917,7 +923,7 @@ class _DeleteDownloadButton extends StatelessWidget {
 mixin _DetailDownloadActions on _DetailActionCore {
   /// [context] is where the action runs; [labelContext], when given, is
   /// where its label is read, for a menu that outlives the row it came from.
-  _DetailActionButton _downloadAction(
+  DetailActionItem _downloadAction(
     BuildContext context,
     AggregatedItem item, {
     int? Function()? resolveAudioStreamIndex,
@@ -953,7 +959,8 @@ mixin _DetailDownloadActions on _DetailActionCore {
           : progress.bytesReceived > 0
           ? '${(progress.bytesReceived / 1048576).toStringAsFixed(1)} MB'
           : '…';
-      return _DetailActionButton(
+      return DetailActionItem(
+        id: const DetailButtonActionId(DetailButton.download),
         label: label,
         icon: Icons.close,
         onPressed: () => service!.cancelDownload(item.id),
@@ -963,7 +970,8 @@ mixin _DetailDownloadActions on _DetailActionCore {
     }
 
     if (batch != null) {
-      return _DetailActionButton(
+      return DetailActionItem(
+        id: const DetailButtonActionId(DetailButton.download),
         label: _DownloadButtonState._batchLabel(batch),
         icon: Icons.close,
         onPressed: () => service!.cancelBatch(item.id),
@@ -973,7 +981,8 @@ mixin _DetailDownloadActions on _DetailActionCore {
     }
 
     if (_itemDownloaded || (progress != null && progress.isComplete)) {
-      return _DetailActionButton(
+      return DetailActionItem(
+        id: const DetailButtonActionId(DetailButton.download),
         label: l10n.downloaded,
         icon: Icons.download_done,
         isActive: true,
@@ -983,7 +992,8 @@ mixin _DetailDownloadActions on _DetailActionCore {
     }
 
     if (downloadError != null) {
-      return _DetailActionButton(
+      return DetailActionItem(
+        id: const DetailButtonActionId(DetailButton.download),
         label: l10n.retry,
         icon: Icons.error_outline,
         isActive: true,
@@ -999,7 +1009,8 @@ mixin _DetailDownloadActions on _DetailActionCore {
       );
     }
 
-    return _DetailActionButton(
+    return DetailActionItem(
+      id: const DetailButtonActionId(DetailButton.download),
       label: l10n.download,
       icon: Icons.download_for_offline,
       onPressed: showOptions,
@@ -1007,13 +1018,14 @@ mixin _DetailDownloadActions on _DetailActionCore {
   }
 
   /// Null while the item has no downloaded files.
-  _DetailActionButton? _deleteDownloadAction(
+  DetailActionItem? _deleteDownloadAction(
     BuildContext context,
     AggregatedItem item, {
     BuildContext? labelContext,
   }) {
     if (!_availableOffline || !_itemDownloaded) return null;
-    return _DetailActionButton(
+    return DetailActionItem(
+      id: const DetailButtonActionId(DetailButton.deleteFiles),
       label: AppLocalizations.of(
         labelContext ?? context,
       ).deleteDownloadedFiles,

@@ -67,7 +67,8 @@ import '../detail_layout_metrics.dart';
 import '../playlist_sort_filter_bar.dart';
 import '../item_detail_screen.dart'
     show
-        DetailActionButtons,
+        DetailActionBar,
+        DetailButtonStyle,
         DetailCastRow,
         DetailChaptersRow,
         DetailFeaturesRow,
@@ -4308,17 +4309,16 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
                 }
               }
             },
-            child: DetailActionButtons(
+            child: DetailActionBar(
               viewModel: _vm,
               itemId: item.id,
               selectedMediaSourceId: widget.selectedMediaSourceId,
               onSelectedMediaSourceChanged: widget.onSelectedMediaSourceChanged,
+              style: DetailButtonStyle.modern(fullWidthPrimary: !_landscape),
               tvPlayFocusNode: widget.initialFocusNode,
               downTarget: _tabBarDownTarget(tabs),
               upTarget: _overviewFocusNode,
               autoPlay: widget.autoPlay,
-              modernStyle: true,
-              fullWidthPrimary: !_landscape,
               maxVisibleButtonsOverride: null,
               onArrowRightAtEnd: _landscape ? _focusRightOfActions : null,
               actionRowRightFocusNode: _actionRowRightFocusNode,
@@ -4534,13 +4534,14 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
                 }
               }
             },
-            child: DetailActionButtons(
+            child: DetailActionBar(
               viewModel: _vm,
               itemId: item.id,
               playlistTracksOverride:
                   item.type == 'Playlist' ? _displayedPlaylistTracks : null,
               selectedMediaSourceId: widget.selectedMediaSourceId,
               onSelectedMediaSourceChanged: widget.onSelectedMediaSourceChanged,
+              style: DetailButtonStyle.modern(fullWidthPrimary: !_landscape),
               tvPlayFocusNode: widget.initialFocusNode,
               downTarget: (item.type == 'Playlist' && _vm.tracks.isNotEmpty)
                   ? _playlistSortFocusNode
@@ -4552,8 +4553,6 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
                       ? _artistFocusNode
                       : null,
               autoPlay: widget.autoPlay,
-              modernStyle: true,
-              fullWidthPrimary: !_landscape,
               maxVisibleButtonsOverride: _landscape ? 10 : null,
               onArrowRightAtEnd: null,
               actionRowRightFocusNode: _actionRowRightFocusNode,
@@ -4785,19 +4784,18 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
               }
             }
           },
-          child: DetailActionButtons(
+          child: DetailActionBar(
             viewModel: _vm,
             itemId: item.id,
             playlistTracksOverride:
                 item.type == 'Playlist' ? _displayedPlaylistTracks : null,
             selectedMediaSourceId: widget.selectedMediaSourceId,
             onSelectedMediaSourceChanged: widget.onSelectedMediaSourceChanged,
+            style: DetailButtonStyle.modern(fullWidthPrimary: !_landscape),
             tvPlayFocusNode: widget.initialFocusNode,
             downTarget: _tabBarDownTarget(tabs),
             upTarget: _overviewFocusNode,
             autoPlay: widget.autoPlay,
-            modernStyle: true,
-            fullWidthPrimary: !_landscape,
             maxVisibleButtonsOverride: null,
             rowMaxWidth: _landscape
                 ? ModernLandscapeLayout.heroWidthFor(

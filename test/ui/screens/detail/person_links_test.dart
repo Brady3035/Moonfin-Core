@@ -162,12 +162,11 @@ void main() {
       home: Scaffold(body: Center(child: child)),
     );
 
-    Widget actions() => DetailActionButtons(
+    Widget actions() => DetailActionBar(
       viewModel: vm,
       itemId: 'person-1',
       onSelectedMediaSourceChanged: (_) {},
-      modernStyle: true,
-      fullWidthPrimary: true,
+      style: DetailButtonStyle.modernPortrait,
     );
 
     // The round tile the circle buttons sit in, label underneath.

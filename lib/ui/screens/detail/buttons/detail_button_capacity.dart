@@ -14,7 +14,7 @@ abstract final class DetailButtonCapacity {
   /// `-1` = Unlimited, `> 0` = user-chosen secondary count).
   ///
   /// - [autoCap]: cap used when [prefLimit] is `0` (Auto), or `null` to let
-  ///   `DetailActionButtons` compute its own default.
+  ///   `DetailActionBar` compute its own default.
   /// - [hardCap]: when true, a positive [prefLimit] is clamped to [autoCap]
   ///   and `-1` (Unlimited) still falls back to [autoCap] (used by Frost,
   ///   QuickLook, Marquee, and narrow Stage).

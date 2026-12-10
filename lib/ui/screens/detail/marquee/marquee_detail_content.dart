@@ -142,7 +142,7 @@ class _MarqueeDetailContentState extends State<MarqueeDetailContent>
   MarqueeItemModels? _models;
   // The hero's strip per item. Only its More menu is reached through it, on
   // a long press of a season's poster.
-  final _rowKeys = <String, GlobalKey<DetailActionButtonsState>>{};
+  final _rowKeys = <String, GlobalKey<DetailActionBarState>>{};
   final _sourceIds = <String, String?>{};
 
   // Each picked item's actions, so it plays with its own version and tracks.
@@ -1392,7 +1392,7 @@ class _MarqueeDetailContentState extends State<MarqueeDetailContent>
   Widget _waitingFor(bool waiting, Widget child, {bool strip = false}) {
     final inStrip =
         FocusManager.instance.primaryFocus?.context
-            ?.findAncestorWidgetOfExactType<DetailActionButtons>() !=
+            ?.findAncestorWidgetOfExactType<DetailActionBar>() !=
         null;
     // Focus already in the strip stays there.
     child = ExcludeFocus(excluding: waiting && !inStrip, child: child);
@@ -1412,7 +1412,7 @@ class _MarqueeDetailContentState extends State<MarqueeDetailContent>
     AggregatedItem item,
     MarqueeMetrics m, {
     ItemDetailViewModel? vm,
-    GlobalKey<DetailActionButtonsState>? key,
+    GlobalKey<DetailActionBarState>? key,
     bool detached = false,
   }) {
     final rowVm = vm ?? _vm;
@@ -1423,7 +1423,29 @@ class _MarqueeDetailContentState extends State<MarqueeDetailContent>
               ((m.contentWidth - m.ticketWidth) / (m.iconCell + m.stripGap))
                   .floor()
         : 6;
-    final buttons = DetailActionButtons(
+    final stub = switch (item.type) {
+      'BoxSet' => _boxSetStub,
+      'AudioBook' when _chapterStub(item) != null => _chapterStub(item),
+      'BookSeries' => marqueeStub(
+        rowVm.seriesFeaturedBook ?? item,
+        AppLocalizations.of(context),
+      ),
+      _ when rowVm.isSeerrOnly =>
+        marqueeSeerrStub(rowVm.seerr?.state, AppLocalizations.of(context)) ??
+            marqueeStub(item, AppLocalizations.of(context)),
+      'MusicAlbum' || 'MusicArtist' || 'Playlist' => marqueeMusicStub(
+        item,
+        AppLocalizations.of(context),
+        tracks: rowVm.tracks,
+        albums: rowVm.albums,
+      ),
+      _ => marqueeStub(
+        item,
+        AppLocalizations.of(context),
+        next: rowVm.nextUp,
+      ),
+    };
+    final buttons = DetailActionBar(
       key: key ?? (vm == null ? actionsKey : null),
       controller: vm == null ? pageActions : _actionsFor(item.id, vm),
       viewModel: rowVm,
@@ -1434,6 +1456,7 @@ class _MarqueeDetailContentState extends State<MarqueeDetailContent>
       onSelectedMediaSourceChanged: vm == null
           ? widget.onSelectedMediaSourceChanged
           : (source) => _pickSource(item.id, vm, source),
+      style: DetailButtonStyle.marquee(stub: stub),
       // A detached strip (the phone's sheet, or off screen) is a second one:
       // the page's focus nodes stay with the page's own.
       tvPlayFocusNode: detached ? null : widget.initialFocusNode,
@@ -1450,31 +1473,6 @@ class _MarqueeDetailContentState extends State<MarqueeDetailContent>
               return KeyEventResult.handled;
             },
       onArrowRightAtEnd: () {},
-      modernStyle: true,
-      marqueeStyle: true,
-      marqueeStub: switch (item.type) {
-        'BoxSet' => _boxSetStub,
-        'AudioBook' when _chapterStub(item) != null => _chapterStub(item),
-        'BookSeries' => marqueeStub(
-          rowVm.seriesFeaturedBook ?? item,
-          AppLocalizations.of(context),
-        ),
-        _ when rowVm.isSeerrOnly =>
-          marqueeSeerrStub(rowVm.seerr?.state, AppLocalizations.of(context)) ??
-              marqueeStub(item, AppLocalizations.of(context)),
-        'MusicAlbum' || 'MusicArtist' || 'Playlist' => marqueeMusicStub(
-          item,
-          AppLocalizations.of(context),
-          tracks: rowVm.tracks,
-          albums: rowVm.albums,
-        ),
-        _ => marqueeStub(
-          item,
-          AppLocalizations.of(context),
-          next: rowVm.nextUp,
-        ),
-      },
-      overflowAsMenu: true,
       // A compact screen's row shows one button more for the same count.
       maxVisibleButtonsOverride: DetailButtonCapacity.resolveMaxVisible(
         prefLimit: prefLimit,
@@ -1486,7 +1484,6 @@ class _MarqueeDetailContentState extends State<MarqueeDetailContent>
       onActionsExpandedChanged: detached
           ? null
           : widget.onActionsExpandedChanged,
-      omitDownloads: true,
     );
     final strip = Column(
       crossAxisAlignment: CrossAxisAlignment.start,

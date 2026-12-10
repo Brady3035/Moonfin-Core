@@ -1,18 +1,18 @@
 part of '../item_detail_screen.dart';
 
-extension _DetailOverflowMenu on DetailActionButtonsState {
+extension _DetailOverflowMenu on DetailActionBarState {
   /// Spotlight overflow: opens the remaining actions as a popup menu. Each
-  /// row invokes the original button's handler after the menu closes, so no
+  /// row invokes the original action's handler after the menu closes, so no
   /// action logic is duplicated. Focus returns to the ellipsis through the
   /// dialog's focus-restore wrapper.
   Future<void> _showOverflowMenu(
     BuildContext context,
-    List<Widget> extraButtons,
+    List<DetailActionItem> extraItems,
   ) async {
     final l10n = AppLocalizations.of(context);
-    final actions = <_DetailActionButton>[
-      for (final btn in extraButtons)
-        ?_actionForOverflow(context, btn),
+    final actions = <DetailActionItem>[
+      for (final item in extraItems)
+        ?item.resolveForOverflow(context),
     ];
     if (actions.isEmpty) return;
     // Rebuilt on download ticks and controller changes, so a download row
@@ -31,9 +31,9 @@ extension _DetailOverflowMenu on DetailActionButtonsState {
           // Labels from the menu's own context: the row's may be gone by
           // now (another page opened over it). The actions still run from
           // the row, as they did before the menu went live.
-          final live = <_DetailActionButton>[
-            for (final btn in extraButtons)
-              ?_actionForOverflow(context, btn, labelContext: listContext),
+          final live = <DetailActionItem>[
+            for (final item in extraItems)
+              ?item.resolveForOverflow(context, labelContext: listContext),
           ];
           return ListView.builder(
             shrinkWrap: true,
@@ -63,36 +63,10 @@ extension _DetailOverflowMenu on DetailActionButtonsState {
       });
     }
   }
-
-  _DetailActionButton? _actionForOverflow(
-    BuildContext context,
-    Widget button, {
-    BuildContext? labelContext,
-  }) {
-    if (button is _DetailActionButton) {
-      return button;
-    }
-    if (button is _DownloadButton) {
-      return _actions._downloadAction(
-        context,
-        button.item,
-        resolveAudioStreamIndex: button.resolveAudioStreamIndex,
-        labelContext: labelContext,
-      );
-    }
-    if (button is _DeleteDownloadButton) {
-      return _actions._deleteDownloadAction(
-        context,
-        button.item,
-        labelContext: labelContext,
-      );
-    }
-    return null;
-  }
 }
 
 class _SpotlightOverflowTile extends StatefulWidget {
-  final _DetailActionButton action;
+  final DetailActionItem action;
   final bool autofocus;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;

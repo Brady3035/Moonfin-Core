@@ -71,8 +71,8 @@ class NouveauDetailContent extends StatefulWidget {
 class NouveauDetailContentState extends State<NouveauDetailContent> {
   late final ScrollController _scrollController = WheelScrollController();
 
-  final GlobalKey<DetailActionButtonsState> _actionButtonsKey =
-      GlobalKey<DetailActionButtonsState>();
+  final GlobalKey<DetailActionBarState> _actionButtonsKey =
+      GlobalKey<DetailActionBarState>();
 
   // The page's actions: the hero's button row draws them, and the episode
   // and collection cards play through them.

@@ -86,7 +86,7 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: Center(
-            child: DetailActionButtons(
+            child: DetailActionBar(
               viewModel: vm,
               itemId: 'person-1',
               onSelectedMediaSourceChanged: (_) {},

@@ -410,18 +410,19 @@ class _MinimalistDetailContentState extends State<MinimalistDetailContent> {
               sections.shows(DetailSection.collections) &&
               _vm.parentCollections.isNotEmpty;
 
-    return DetailActionButtons(
+    return DetailActionBar(
       key: const ValueKey('minimalist-actions'),
       viewModel: _vm,
       itemId: _vm.item?.id,
       selectedMediaSourceId: widget.selectedMediaSourceId,
       onSelectedMediaSourceChanged: widget.onSelectedMediaSourceChanged,
+      style: DetailButtonStyle.minimalist(
+        landscape: landscape,
+        overflowAsMenu: overflowAsMenu,
+      ),
       tvPlayFocusNode: widget.initialFocusNode,
       downTarget: hasEpisodes ? _episodesFocusNode : null,
       autoPlay: widget.autoPlay,
-      modernStyle: true,
-      fullWidthPrimary: !landscape,
-      overflowAsMenu: overflowAsMenu,
       maxVisibleButtonsOverride: maxVisible,
       actionsExpanded: widget.actionsExpanded,
       onActionsExpandedChanged: widget.onActionsExpandedChanged,

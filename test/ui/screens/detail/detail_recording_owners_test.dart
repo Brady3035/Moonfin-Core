@@ -192,7 +192,7 @@ void main() {
         supportedLocales: const [Locale('en')],
         home: Scaffold(
           body: SingleChildScrollView(
-            child: DetailActionButtons(
+            child: DetailActionBar(
               viewModel: vm,
               itemId: _episode.id,
               onSelectedMediaSourceChanged: (_) {},

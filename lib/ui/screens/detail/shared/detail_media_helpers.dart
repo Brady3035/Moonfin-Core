@@ -1,6 +1,6 @@
 part of '../item_detail_screen.dart';
 
-/// One picker from [DetailActionButtonsState.trackChoices]: which it is, and
+/// One picker from [DetailActionBarState.trackChoices]: which it is, and
 /// the track or version it's set to.
 @immutable
 class DetailTrackChoice {

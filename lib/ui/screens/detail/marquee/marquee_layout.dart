@@ -84,7 +84,7 @@ class MarqueeMetrics {
   final double iconCell;
 
   /// The space between the strip's buttons, the shared row's own
-  /// (`DetailActionButtons`' buttonSpacing with `marqueeStyle`).
+  /// (`DetailActionBar`'s buttonSpacing with `DetailButtonStyle.marquee`).
   double get stripGap => isPhone ? 8 : 8 * scale;
 
   /// The corners of the ticket and the icon tiles.

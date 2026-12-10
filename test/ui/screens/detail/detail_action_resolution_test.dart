@@ -1,6 +1,6 @@
 // Pins which actions the detail action row offers for each item type and
 // state, in order, with label, icon, primary and active flags, so moving the
-// row's logic out of DetailActionButtonsState can't change them unnoticed.
+// row's logic out of DetailActionBarState can't change them unnoticed.
 // Also pins the download action's label in each download state, as the
 // overflow menu builds it.
 import 'package:flutter/foundation.dart';
@@ -161,7 +161,7 @@ final _cases = <String, Map<String, dynamic>>{
 /// The row as built, one line per action: label, icon code point, and
 /// P(rimary)/A(ctive) flags. Download widgets show by type.
 List<String> _actionSignature(WidgetTester tester) {
-  final row = find.byType(DetailActionButtons);
+  final row = find.byType(DetailActionBar);
   final out = <String>[];
   for (final element
       in find
@@ -305,12 +305,16 @@ void main() {
             child: ValueListenableBuilder<bool>(
               valueListenable: showRow ?? ValueNotifier(true),
               builder: (context, show, _) => show
-                  ? DetailActionButtons(
+                  ? DetailActionBar(
                       viewModel: vm,
                       itemId: 'item-1',
                       onSelectedMediaSourceChanged: (_) {},
+                      style: DetailButtonStyle(
+                        overflowMode: overflowAsMenu
+                            ? DetailOverflowMode.popupMenu
+                            : DetailOverflowMode.inlineExpand,
+                      ),
                       maxVisibleButtonsOverride: maxVisible,
-                      overflowAsMenu: overflowAsMenu,
                     )
                   : const SizedBox.shrink(),
             ),
@@ -544,7 +548,7 @@ void main() {
       final vm = await loadItem(_cases['Movie unwatched']!);
       await pumpRow(tester, vm, maxVisible: 2, overflowAsMenu: true);
       tester
-          .state<DetailActionButtonsState>(find.byType(DetailActionButtons))
+          .state<DetailActionBarState>(find.byType(DetailActionBar))
           .openOverflowMenu();
       await tester.pumpAndSettle();
       final labels = [
@@ -638,7 +642,7 @@ void main() {
         showRow: showRow,
       );
       tester
-          .state<DetailActionButtonsState>(find.byType(DetailActionButtons))
+          .state<DetailActionBarState>(find.byType(DetailActionBar))
           .openOverflowMenu();
       await tester.pumpAndSettle();
       // The page under the menu drops the row, then the menu rebuilds.

@@ -189,7 +189,7 @@ void main() {
             opened.add(state.uri.toString());
             return Scaffold(
               body: SingleChildScrollView(
-                child: DetailActionButtons(
+                child: DetailActionBar(
                   viewModel: vm,
                   itemId: item.id,
                   onSelectedMediaSourceChanged: (_) {},

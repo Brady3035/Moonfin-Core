@@ -311,6 +311,7 @@ class _FrostedButtonFaceState extends State<_FrostedButtonFace> {
 }
 
 class _DetailActionButton extends StatefulWidget {
+  final DetailButtonStyle style;
   final String label;
   final IconData? icon;
   final Widget Function(double size, Color color)? iconBuilder;
@@ -333,6 +334,7 @@ class _DetailActionButton extends StatefulWidget {
   final bool isPrimary;
 
   const _DetailActionButton({
+    this.style = DetailButtonStyle.classicTile,
     required this.label,
     this.icon,
     this.iconBuilder,
@@ -381,8 +383,8 @@ class _DetailActionButtonState extends State<_DetailActionButton>
     required Color iconColor,
     required Color labelColor,
   }) {
-    final host = context.findAncestorWidgetOfExactType<DetailActionButtons>();
-    if (host?.marqueeStyle ?? false) {
+    final style = widget.style;
+    if (style.isMarquee) {
       return MarqueeButtonFace(
         label: widget.label,
         icon: widget.icon,
@@ -391,10 +393,10 @@ class _DetailActionButtonState extends State<_DetailActionButton>
         isActive: widget.isActive,
         activeColor: widget.activeColor,
         focused: showHighlight,
-        stub: host!.marqueeStub,
+        stub: style.marqueeStub,
       );
     }
-    if (host?.frosted ?? false) {
+    if (style.isFrosted) {
       return _FrostedButtonFace(
         label: widget.label,
         icon: widget.icon,
@@ -404,10 +406,10 @@ class _DetailActionButtonState extends State<_DetailActionButton>
         activeColor: widget.activeColor,
         focused: showHighlight,
         compact: isMobile,
-        fill: host!.fullWidthPrimary,
+        fill: style.fullWidthPrimary,
       );
     }
-    final labelUnder = host?.labelsUnderCircles ?? false;
+    final labelUnder = style.labelsUnderCircles;
     // With the circles' labels under them, Play keeps its own in the pill.
     final labeledPlay = widget.isPrimary && labelUnder;
     // Only focus grows a circle. A hovered one that no longer fit its line
@@ -421,7 +423,7 @@ class _DetailActionButtonState extends State<_DetailActionButton>
 
     // Portrait spans the primary Play full width (circular secondary actions
     // wrap beneath); landscape keeps it content-width, inline with them.
-    final fullWidth = widget.isPrimary && (host?.fullWidthPrimary ?? false);
+    final fullWidth = widget.isPrimary && style.fullWidthPrimary;
 
     // Only a compact layout, which has no focus to show, keeps Play filled
     // with the accent. Everywhere else it looks like the buttons beside it
@@ -732,7 +734,7 @@ class _DetailActionButtonState extends State<_DetailActionButton>
       final primary = FocusManager.instance.primaryFocus;
       final inActionButtons =
           primary?.context
-                  ?.findAncestorWidgetOfExactType<DetailActionButtons>() !=
+                  ?.findAncestorWidgetOfExactType<DetailActionBar>() !=
               null ||
           primary?.context?.findAncestorWidgetOfExactType<_AlbumActions>() !=
               null;
@@ -766,11 +768,7 @@ class _DetailActionButtonState extends State<_DetailActionButton>
       focused || nodeHasFocus,
     );
     final showHighlight = hovered || focusShown;
-    final modern =
-        context
-            .findAncestorWidgetOfExactType<DetailActionButtons>()
-            ?.modernStyle ??
-        false;
+    final modern = widget.style.isModern;
 
     final activeColor = widget.isActive ? widget.activeColor : null;
     final neonAccent = widget.neonAccentColor ?? AppColorScheme.onSurface;

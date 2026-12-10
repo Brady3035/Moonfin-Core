@@ -254,7 +254,7 @@ void main() {
 
     expect(
       tester
-          .widget<DetailActionButtons>(find.byType(DetailActionButtons))
+          .widget<DetailActionBar>(find.byType(DetailActionBar))
           .maxVisibleButtonsOverride,
       6,
     );

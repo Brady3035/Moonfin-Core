@@ -448,10 +448,10 @@ void main() {
     await tester.pump();
 
     expect(tester.takeException(), isNull);
-    expect(find.byType(DetailActionButtons), findsOneWidget);
+    expect(find.byType(DetailActionBar), findsOneWidget);
     expect(
       tester
-          .widget<DetailActionButtons>(find.byType(DetailActionButtons))
+          .widget<DetailActionBar>(find.byType(DetailActionBar))
           .maxVisibleButtonsOverride,
       6,
     );
@@ -626,7 +626,7 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(
-      tester.getRect(find.byType(DetailActionButtons)).bottom,
+      tester.getRect(find.byType(DetailActionBar)).bottom,
       lessThanOrEqualTo(844 - 96),
     );
   });

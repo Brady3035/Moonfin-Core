@@ -108,7 +108,7 @@ mixin DetailPage<T extends StatefulWidget> on State<T> {
   bool _navbarShown = true;
 
   /// Marks the button row, so focus can tell when it is inside it.
-  final actionsKey = GlobalKey<DetailActionButtonsState>();
+  final actionsKey = GlobalKey<DetailActionBarState>();
 
   /// The page item's actions, shared by its button row and track chips.
   late final DetailActionController pageActions = DetailActionController(

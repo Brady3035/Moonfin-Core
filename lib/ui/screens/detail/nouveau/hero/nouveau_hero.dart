@@ -38,7 +38,7 @@ class NouveauHero extends StatefulWidget {
   final bool actionsExpanded;
   final ValueChanged<bool> onActionsExpandedChanged;
   /// Marks the button row, so focus can tell a node is still in it.
-  final GlobalKey<DetailActionButtonsState> actionButtonsKey;
+  final GlobalKey<DetailActionBarState> actionButtonsKey;
 
   /// The page's actions, which the button row draws.
   final DetailActionController actions;
@@ -114,7 +114,7 @@ class NouveauHeroState extends State<NouveauHero> {
     }
 
     final actionButtonsState = nodeContext
-        .findAncestorStateOfType<DetailActionButtonsState>();
+        .findAncestorStateOfType<DetailActionBarState>();
 
     if (!identical(actionButtonsState, currentActionButtonsState)) {
       return false;
@@ -398,17 +398,15 @@ class NouveauHeroState extends State<NouveauHero> {
           : Alignment.centerLeft,
     );
 
-    final actions = DetailActionButtons(
+    final actions = DetailActionBar(
       key: widget.actionButtonsKey,
       controller: widget.actions,
       viewModel: viewModel,
       itemId: item.id,
       selectedMediaSourceId: widget.selectedMediaSourceId,
       onSelectedMediaSourceChanged: widget.onSelectedMediaSourceChanged,
+      style: DetailButtonStyle.nouveau(fullWidthPrimary: isPhonePortrait),
       tvPlayFocusNode: widget.initialFocusNode,
-      modernStyle: true,
-      nouveauStyle: true,
-      fullWidthPrimary: isPhonePortrait,
       actionsExpanded: widget.actionsExpanded,
       onActionsExpandedChanged: widget.onActionsExpandedChanged,
       upTarget: _overviewFocusable && !hideOverview ? _overviewFocusNode : null,

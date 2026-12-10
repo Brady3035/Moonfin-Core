@@ -94,6 +94,7 @@ void main() {
     int? buttonLimit,
     bool hostNodes = false,
     double? rowWidth,
+    DetailButtonStyle? style,
   }) async {
     // The Modern page hands in its own nodes for the row's right end and the
     // first button of the second line.
@@ -137,12 +138,17 @@ void main() {
         body: SingleChildScrollView(
           child: SizedBox(
             width: rowWidth,
-            child: DetailActionButtons(
+            child: DetailActionBar(
               viewModel: vm,
               itemId: 'movie-1',
               onSelectedMediaSourceChanged: (_) {},
-              modernStyle: modernStyle,
-              nouveauStyle: nouveauStyle,
+              style:
+                  style ??
+                  (nouveauStyle
+                      ? DetailButtonStyle.nouveau()
+                      : (modernStyle
+                            ? DetailButtonStyle.modernLandscape
+                            : DetailButtonStyle.classicTile)),
               actionRowRightFocusNode: hostNodes ? rightNode : null,
               extraFirstFocusNode: hostNodes ? extraFirstNode : null,
             ),
@@ -167,7 +173,7 @@ void main() {
     void expectFocusedInView() {
       final viewport = tester.getRect(
         find.descendant(
-          of: find.byType(DetailActionButtons),
+          of: find.byType(DetailActionBar),
           matching: find.byType(SingleChildScrollView),
         ),
       );
@@ -270,4 +276,12 @@ void main() {
       await run(tester, modernStyle: true, buttonLimit: 2, hostNodes: true);
     },
   );
+
+  testWidgets('focus stays on Watched in the frosted row', (tester) async {
+    await run(tester, style: DetailButtonStyle.frost(compact: false));
+  });
+
+  testWidgets('focus stays on Watched in the marquee row', (tester) async {
+    await run(tester, style: DetailButtonStyle.marquee(stub: '2h 10m'));
+  });
 }

@@ -916,13 +916,14 @@ class _FrostDetailContentState extends State<FrostDetailContent>
   Widget _actions({required bool phone}) {
     final prefLimit = widget.prefs.get(UserPreferences.detailButtonsMaxVisible);
     final cap = phone ? 5 : 6;
-    return DetailActionButtons(
+    return DetailActionBar(
       key: actionsKey,
       controller: pageActions,
       viewModel: _vm,
       itemId: _vm.item?.id,
       selectedMediaSourceId: widget.selectedMediaSourceId,
       onSelectedMediaSourceChanged: widget.onSelectedMediaSourceChanged,
+      style: DetailButtonStyle.frost(compact: phone),
       tvPlayFocusNode: widget.initialFocusNode,
       upTarget: actionsUpProxy,
       downTarget: phone ? null : _tabNode(_tab),
@@ -930,20 +931,13 @@ class _FrostDetailContentState extends State<FrostDetailContent>
         _enter(target);
         return KeyEventResult.handled;
       },
-      modernStyle: true,
-      frosted: true,
-      fullWidthPrimary: phone,
-      centerRow: true,
-      overflowAsMenu: true,
       maxVisibleButtonsOverride: DetailButtonCapacity.resolveMaxVisible(
         prefLimit: prefLimit,
         autoCap: cap,
         hardCap: true,
       ),
-      capsAll: true,
       actionsExpanded: widget.actionsExpanded,
       onActionsExpandedChanged: widget.onActionsExpandedChanged,
-      omitTrackButtons: true,
     );
   }
 

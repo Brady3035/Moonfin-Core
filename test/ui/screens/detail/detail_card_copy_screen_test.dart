@@ -334,7 +334,7 @@ void main() {
       (w) =>
           (w is Opacity && w.opacity == 0) ||
           (w is AnimatedOpacity && w.opacity == 0) ||
-          w is DetailActionButtons,
+          w is DetailActionBar,
     );
     final hidden = find.descendant(of: hiddenBy, matching: find.byType(Text));
     final hiddenElements = hidden.evaluate().toSet();

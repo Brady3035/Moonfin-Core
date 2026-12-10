@@ -265,7 +265,7 @@ void main() {
     );
     await prefs.set(UserPreferences.detailButtonsMaxVisible, 9);
     int? count() => tester
-        .widget<DetailActionButtons>(find.byType(DetailActionButtons))
+        .widget<DetailActionBar>(find.byType(DetailActionBar))
         .maxVisibleButtonsOverride;
 
     PlatformDetection.setInterfaceLayout(InterfaceLayout.phone);
@@ -285,7 +285,7 @@ void main() {
 
     expect(
       tester
-          .widget<DetailActionButtons>(find.byType(DetailActionButtons))
+          .widget<DetailActionBar>(find.byType(DetailActionBar))
           .maxVisibleButtonsOverride,
       5,
     );

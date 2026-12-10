@@ -122,7 +122,7 @@ class DetailActionItem {
     required this.label,
     this.icon,
     this.iconBuilder,
-    this.onPressed,
+    required VoidCallback this.onPressed,
     this.onLongPress,
     this.isPrimary = false,
     this.isActive = false,
@@ -130,9 +130,27 @@ class DetailActionItem {
     this.neonAccentColor,
     this.autofocus = false,
     this.focusNode,
-    this.customBuilder,
-    this.overflowResolver,
-  });
+  }) : customBuilder = null,
+       overflowResolver = null;
+
+  /// Creates a live stateful action (e.g. download progress or delete-download)
+  /// whose row widget is built by [customBuilder] and whose popup/Nouveau
+  /// snapshot is supplied by [overflowResolver].
+  const DetailActionItem.custom({
+    required this.id,
+    required DetailActionWidgetBuilder this.customBuilder,
+    required DetailActionOverflowResolver this.overflowResolver,
+  }) : label = '',
+       icon = null,
+       iconBuilder = null,
+       onPressed = null,
+       onLongPress = null,
+       isPrimary = false,
+       isActive = false,
+       activeColor = null,
+       neonAccentColor = null,
+       autofocus = false,
+       focusNode = null;
 
   /// True for live stateful widgets (download / delete-download) that manage
   /// their own listening and bypass neon accent recoloring.
@@ -204,22 +222,29 @@ class DetailActionItem {
     Color? neonAccentColor,
     bool? autofocus,
     FocusNode? focusNode,
-  }) => DetailActionItem(
-    id: id,
-    label: label,
-    icon: icon,
-    iconBuilder: iconBuilder,
-    onPressed: onPressed,
-    onLongPress: onLongPress,
-    isPrimary: isPrimary,
-    isActive: isActive,
-    activeColor: activeColor,
-    neonAccentColor: neonAccentColor ?? this.neonAccentColor,
-    autofocus: autofocus ?? this.autofocus,
-    focusNode: focusNode ?? this.focusNode,
-    customBuilder: customBuilder,
-    overflowResolver: overflowResolver,
-  );
+  }) {
+    if (customBuilder != null) {
+      return DetailActionItem.custom(
+        id: id,
+        customBuilder: customBuilder!,
+        overflowResolver: overflowResolver!,
+      );
+    }
+    return DetailActionItem(
+      id: id,
+      label: label,
+      icon: icon,
+      iconBuilder: iconBuilder,
+      onPressed: onPressed!,
+      onLongPress: onLongPress,
+      isPrimary: isPrimary,
+      isActive: isActive,
+      activeColor: activeColor,
+      neonAccentColor: neonAccentColor ?? this.neonAccentColor,
+      autofocus: autofocus ?? this.autofocus,
+      focusNode: focusNode ?? this.focusNode,
+    );
+  }
 }
 
 /// Resolved actions for a detail screen, split into the primary slot,

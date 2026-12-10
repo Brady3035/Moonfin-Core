@@ -84,9 +84,9 @@ void main() {
     });
 
     test('presets match each detail style configuration', () {
-      expect(DetailButtonStyle.modernLandscape.isModern, isTrue);
-      expect(DetailButtonStyle.modernLandscape.fullWidthPrimary, isFalse);
-      expect(DetailButtonStyle.modernPortrait.fullWidthPrimary, isTrue);
+      expect(DetailButtonStyle.modern().isModern, isTrue);
+      expect(DetailButtonStyle.modern().fullWidthPrimary, isFalse);
+      expect(DetailButtonStyle.modern(fullWidthPrimary: true).fullWidthPrimary, isTrue);
 
       final frostPhone = DetailButtonStyle.frost(compact: true);
       expect(frostPhone.isFrosted, isTrue);
@@ -142,31 +142,13 @@ void main() {
       expect(nouveau.fullWidthPrimary, isTrue);
     });
 
-    test('copyWith and value equality work', () {
-      const base = DetailButtonStyle.modernLandscape;
-      final copy = base.copyWith(centerRow: true, capsAll: true);
-      expect(copy.centerRow, isTrue);
-      expect(copy.capsAll, isTrue);
-      expect(copy.faceKind, DetailButtonFaceKind.modernPill);
-      expect(copy, isNot(equals(base)));
-      expect(
-        copy,
-        equals(
-          const DetailButtonStyle(
-            faceKind: DetailButtonFaceKind.modernPill,
-            centerRow: true,
-            capsAll: true,
-          ),
-        ),
-      );
-      expect(
-        copy.hashCode,
-        const DetailButtonStyle(
-          faceKind: DetailButtonFaceKind.modernPill,
-          centerRow: true,
-          capsAll: true,
-        ).hashCode,
-      );
+    test('value equality works', () {
+      final a = DetailButtonStyle.frost(compact: false);
+      final b = DetailButtonStyle.frost(compact: false);
+      final c = DetailButtonStyle.frost(compact: true);
+      expect(a, equals(b));
+      expect(a.hashCode, equals(b.hashCode));
+      expect(a, isNot(equals(c)));
     });
   });
 
@@ -192,16 +174,19 @@ void main() {
         label: 'Play',
         icon: Icons.play_arrow,
         isPrimary: true,
+        onPressed: () {},
       );
       final extras = DetailActionItem(
         id: const DetailExtrasActionId(),
         label: 'Extras',
         icon: Icons.video_library_outlined,
+        onPressed: () {},
       );
       final fav = DetailActionItem(
         id: const DetailButtonActionId(DetailButton.favorite),
         label: 'Favorite',
         icon: Icons.favorite,
+        onPressed: () {},
       );
       final list = DetailActionList(
         primary: primary,
@@ -395,7 +380,7 @@ void main() {
       ),
       (
         name: 'Modern phone portrait pref=3 uses inline More without overflow',
-        style: DetailButtonStyle.modernPortrait,
+        style: DetailButtonStyle.modern(fullWidthPrimary: true),
         layout: InterfaceLayout.phone,
         size: const Size(390, 844),
         prefLimit: 3,

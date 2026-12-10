@@ -1053,10 +1053,8 @@ class DetailActionBarState extends State<DetailActionBar>
           ),
         ),
       if (canShowDownloadActions && shows(DetailButton.download))
-        DetailButton.download: DetailActionItem(
+        DetailButton.download: DetailActionItem.custom(
           id: const DetailButtonActionId(DetailButton.download),
-          label: l10n.download,
-          icon: Icons.download_for_offline,
           customBuilder: (
             _, {
             required style,
@@ -1093,10 +1091,8 @@ class DetailActionBarState extends State<DetailActionBar>
       if (canShowDownloadActions &&
           shows(DetailButton.deleteFiles) &&
           _actions._availableOffline)
-        DetailButton.deleteFiles: DetailActionItem(
+        DetailButton.deleteFiles: DetailActionItem.custom(
           id: const DetailButtonActionId(DetailButton.deleteFiles),
-          label: l10n.deleteDownloadedFiles,
-          icon: Icons.delete_outline,
           customBuilder: (
             _, {
             required style,

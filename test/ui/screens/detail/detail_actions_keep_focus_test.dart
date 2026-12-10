@@ -147,7 +147,7 @@ void main() {
                   (nouveauStyle
                       ? DetailButtonStyle.nouveau()
                       : (modernStyle
-                            ? DetailButtonStyle.modernLandscape
+                            ? DetailButtonStyle.modern()
                             : DetailButtonStyle.classicTile)),
               actionRowRightFocusNode: hostNodes ? rightNode : null,
               extraFirstFocusNode: hostNodes ? extraFirstNode : null,

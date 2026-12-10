@@ -166,7 +166,7 @@ void main() {
       viewModel: vm,
       itemId: 'person-1',
       onSelectedMediaSourceChanged: (_) {},
-      style: DetailButtonStyle.modernPortrait,
+      style: DetailButtonStyle.modern(fullWidthPrimary: true),
     );
 
     // The round tile the circle buttons sit in, label underneath.

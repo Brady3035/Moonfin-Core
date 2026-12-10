@@ -47,7 +47,7 @@ String? marqueeStub(
 }
 
 /// One button of the Marquee strip, drawn for [DetailActionBar] when it
-/// runs with `marqueeStyle`. Play is the ticket, with a perforation and the
+/// runs with [DetailButtonStyle.marquee]. Play is the ticket, with a perforation and the
 /// stub; every other button is a square icon tile beside it.
 class MarqueeButtonFace extends StatelessWidget {
   final String label;

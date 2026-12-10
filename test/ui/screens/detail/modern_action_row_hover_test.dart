@@ -97,7 +97,7 @@ void main() {
                 viewModel: vm,
                 itemId: 'movie-1',
                 onSelectedMediaSourceChanged: (_) {},
-                style: DetailButtonStyle.modernLandscape,
+                style: DetailButtonStyle.modern(),
               ),
             ),
           ),

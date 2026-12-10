@@ -28,8 +28,7 @@ enum DetailOverflowMode {
   popupMenu,
 }
 
-/// Immutable presentation config for [DetailActionBar], replacing the old
-/// boolean flags on `DetailActionButtons`.
+/// Immutable presentation config for [DetailActionBar].
 class DetailButtonStyle {
   final DetailButtonFaceKind faceKind;
   final DetailOverflowMode overflowMode;
@@ -74,17 +73,6 @@ class DetailButtonStyle {
 
   /// Classic square tiles, centered, inline expand.
   static const DetailButtonStyle classicTile = DetailButtonStyle();
-
-  /// Modern landscape row: inline Play pill + expanding secondary circles.
-  static const DetailButtonStyle modernLandscape = DetailButtonStyle(
-    faceKind: DetailButtonFaceKind.modernPill,
-  );
-
-  /// Modern portrait row: full-width Play pill over secondary tiles.
-  static const DetailButtonStyle modernPortrait = DetailButtonStyle(
-    faceKind: DetailButtonFaceKind.modernPill,
-    fullWidthPrimary: true,
-  );
 
   /// Modern preset parameterized by layout orientation.
   factory DetailButtonStyle.modern({
@@ -193,28 +181,6 @@ class DetailButtonStyle {
   bool get isNouveau => faceKind == DetailButtonFaceKind.nouveauProgress;
   bool get isMarquee => faceKind == DetailButtonFaceKind.marqueeTicket;
   bool get overflowAsMenu => overflowMode == DetailOverflowMode.popupMenu;
-
-  DetailButtonStyle copyWith({
-    DetailButtonFaceKind? faceKind,
-    DetailOverflowMode? overflowMode,
-    bool? fullWidthPrimary,
-    bool? centerRow,
-    bool? labelsUnderCircles,
-    bool? capsAll,
-    bool? omitTrackButtons,
-    bool? omitDownloads,
-    String? marqueeStub,
-  }) => DetailButtonStyle(
-    faceKind: faceKind ?? this.faceKind,
-    overflowMode: overflowMode ?? this.overflowMode,
-    fullWidthPrimary: fullWidthPrimary ?? this.fullWidthPrimary,
-    centerRow: centerRow ?? this.centerRow,
-    labelsUnderCircles: labelsUnderCircles ?? this.labelsUnderCircles,
-    capsAll: capsAll ?? this.capsAll,
-    omitTrackButtons: omitTrackButtons ?? this.omitTrackButtons,
-    omitDownloads: omitDownloads ?? this.omitDownloads,
-    marqueeStub: marqueeStub ?? this.marqueeStub,
-  );
 
   @override
   bool operator ==(Object other) =>

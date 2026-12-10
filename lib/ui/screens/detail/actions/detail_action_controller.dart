@@ -1,0 +1,207 @@
+part of '../item_detail_screen.dart';
+
+/// The detail page's actions without their buttons: playback, track and
+/// server pickers, downloads, recordings and the rating and admin dialogs.
+/// The button row draws from it and rebuilds when it notifies.
+class DetailActionController extends _DetailActionCore
+    with _DetailTrackAndServerActions, _DetailDialogs, _DetailPlaybackLauncher {
+  DetailActionController(super.host);
+
+  /// Starts following downloads and asks for what the item's actions need.
+  void start() {
+    if (GetIt.instance.isRegistered<DownloadService>()) {
+      _downloadService = GetIt.instance<DownloadService>();
+      _downloadService!.addListener(_onDownloadChanged);
+    }
+    _checkOffline();
+    _loadRecordingOwners();
+    _maybeStartIntrosLookup();
+    _maybeFindCopies();
+    _maybeScheduleIndexPrefetch();
+  }
+
+  /// Follows the host's widget changing, [itemChanged] when it now shows
+  /// another item.
+  void widgetUpdated({required bool itemChanged}) {
+    if (itemChanged) {
+      _availableOffline = false;
+      _checkOffline();
+      _loadRecordingOwners();
+    }
+    _maybeStartIntrosLookup();
+    _maybeFindCopies();
+    _maybeScheduleIndexPrefetch();
+  }
+
+  @override
+  void dispose() {
+    _downloadService?.removeListener(_onDownloadChanged);
+    _recordingOwners?.removeListener(_onOwnersChanged);
+    _indexPrefetchTimer?.cancel();
+    super.dispose();
+  }
+}
+
+/// The state the action mixins share.
+abstract class _DetailActionCore extends ChangeNotifier {
+  _DetailActionCore(this.host);
+
+  final DetailActionHost host;
+
+  ItemDetailViewModel get viewModel => host.viewModel;
+
+  int? get _selectedAudioIndex => viewModel.selectedAudioIndex;
+  set _selectedAudioIndex(int? value) => viewModel.selectedAudioIndex = value;
+
+  int? get _selectedSubtitleIndex => viewModel.selectedSubtitleIndex;
+  set _selectedSubtitleIndex(int? value) =>
+      viewModel.selectedSubtitleIndex = value;
+
+  bool _playLaunchInFlight = false;
+  Timer? _indexPrefetchTimer;
+  String? _indexPrefetchKey;
+
+  bool _availableOffline = false;
+  DownloadService? _downloadService;
+
+  void _onDownloadChanged() => _checkOffline();
+
+  /// The download service notifies on every progress tick, so only rebuild
+  /// when the resolved offline availability actually changes.
+  Future<void> _checkOffline() async {
+    final item = viewModel.item;
+    if (item == null || !_isDownloadable(item.type)) return;
+    final repo = GetIt.instance<OfflineRepository>();
+
+    bool available;
+    if (item.type == 'Season' || item.type == 'Series') {
+      final episodes = item.type == 'Season'
+          ? await repo.getSeasonEpisodes(item.id)
+          : await repo.getSeriesEpisodes(item.id);
+      available = episodes.any(
+        (e) => e.downloadStatus == 2 && e.localFilePath != null,
+      );
+    } else {
+      final row = await repo.getItem(item.id);
+      available = row != null && row.downloadStatus == 2;
+    }
+
+    if (host.mounted && available != _availableOffline) {
+      _availableOffline = available;
+      notifyListeners();
+    }
+  }
+
+  RecordingOwnersService? _recordingOwners;
+  String? _ownersLookedUpFor;
+  // The item whose owners lookup is in flight, and whether owners changed
+  // meanwhile (its answer may then be dropped, so one more read follows).
+  String? _ownersLookupPendingFor;
+  bool _ownersChangedDuringLookup = false;
+
+  /// Whether this recording can be added to the current user's own
+  /// recordings: the plugin keeps owners, the owners are known, the user isn't
+  /// one, and the item is a recording. A finished recording isn't typed
+  /// Recording, so the plugin's word or known owners also count.
+  bool _canClaimRecording(AggregatedItem item) {
+    final owners = _recordingOwners;
+    if (owners == null || !owners.supported) return false;
+    if (!ownersCoverServer(item.serverId)) return false;
+    if (owners.isMine(OwnedKind.item, item.id) != false) return false;
+    return item.type == 'Recording' ||
+        owners.isRecording(item.id) == true ||
+        owners.ownersOf(OwnedKind.item, item.id).isNotEmpty;
+  }
+
+  /// Reads who owns the shown item, once per item. The service is looked up
+  /// and listened to once, even before the plugin is known to keep owners, and
+  /// that same reference is released in dispose.
+  void _loadRecordingOwners() {
+    final item = viewModel.item;
+    if (item == null || item.isFolder || !ownersCoverServer(item.serverId)) {
+      return;
+    }
+    if (_recordingOwners == null) {
+      final getIt = GetIt.instance;
+      if (!getIt.isRegistered<RecordingOwnersService>()) return;
+      _recordingOwners = getIt<RecordingOwnersService>()
+        ..addListener(_onOwnersChanged);
+    }
+    final owners = _recordingOwners!;
+    if (!owners.supported) return;
+    if (_ownersLookedUpFor == item.id) return;
+    _ownersLookedUpFor = item.id;
+    _ownersLookupPendingFor = item.id;
+    _ownersChangedDuringLookup = false;
+    unawaited(
+      owners.lookup(itemIds: [item.id]).catchError((_) {}).then((_) {
+        if (_ownersLookupPendingFor != item.id) return;
+        _ownersLookupPendingFor = null;
+        if (!host.mounted) return;
+        if (_ownersChangedDuringLookup) {
+          _ownersChangedDuringLookup = false;
+          _rereadOwnersIfUnknown();
+        }
+        notifyListeners();
+      }),
+    );
+  }
+
+  // Reads the shown item's owners again when they aren't known, unless a read
+  // for it is already in flight; that read then decides once it answers.
+  void _rereadOwnersIfUnknown() {
+    final owners = _recordingOwners;
+    final item = viewModel.item;
+    if (owners == null ||
+        !owners.supported ||
+        item == null ||
+        GetIt.instance<UserRepository>().currentUser == null ||
+        owners.isMine(OwnedKind.item, item.id) != null) {
+      return;
+    }
+    if (_ownersLookupPendingFor == item.id) {
+      _ownersChangedDuringLookup = true;
+      return;
+    }
+    _ownersLookedUpFor = null;
+    _loadRecordingOwners();
+  }
+
+  void _onOwnersChanged() {
+    if (!host.mounted) return;
+    // Owners dropped (a recording changed) or support arrived late: read them
+    // again. A failed lookup doesn't notify, so this can't loop.
+    _rereadOwnersIfUnknown();
+    notifyListeners();
+  }
+
+  Future<void> _claimRecording(BuildContext context, AggregatedItem item) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      // The claim goes to the active server, which can change after the
+      // button was offered.
+      if (!ownersCoverServer(item.serverId)) throw StateError('Another server');
+      await joinRecording(OwnedKind.item, item.id);
+      messenger.showSnackBar(
+        SnackBar(content: Text(l10n.addedToMyRecordings)),
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(l10n.unableToCreateRecording)),
+      );
+    }
+  }
+
+  MediaServerClient _clientForItem(AggregatedItem item) {
+    final clientFactory = GetIt.instance<MediaServerClientFactory>();
+    final defaultClient = GetIt.instance<MediaServerClient>();
+    if (item.serverId.isEmpty) {
+      return defaultClient;
+    }
+    return clientFactory.getClientIfExists(item.serverId) ?? defaultClient;
+  }
+
+}
+
+String _itemKey(AggregatedItem item) => '${item.serverId}/${item.id}';

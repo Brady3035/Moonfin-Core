@@ -240,12 +240,14 @@ void main() {
     await GetIt.instance.reset();
   });
 
-  /// Loads [raw] as the detail item and pumps its action row under a router
-  /// with a stub player route. Returns the row's state.
-  Future<DetailActionButtonsState> pumpRow(
+  /// Pumps [body] for [raw]'s view model under a router with stub player
+  /// routes. With [loadFirst] false the item loads after the first frame.
+  Future<ItemDetailViewModel> pumpPage(
     WidgetTester tester,
     _ItemsApi api,
-  ) async {
+    Widget Function(ItemDetailViewModel vm) body, {
+    bool loadFirst = true,
+  }) async {
     tester.view.physicalSize = const Size(1920, 1080);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -258,21 +260,19 @@ void main() {
       mdbListRepository: MdbListRepository(client, TmdbRepository(client)),
       tmdbRepository: TmdbRepository(client),
     );
-    await vm.load();
+    if (loadFirst) await vm.load();
     final router = GoRouter(
       routes: [
         GoRoute(
           path: '/',
           builder: (context, state) => Scaffold(
-            body: SingleChildScrollView(
-              child: DetailActionButtons(
-                viewModel: vm,
-                itemId: vm.item!.id,
-                onSelectedMediaSourceChanged: (_) {},
-                maxVisibleButtonsOverride: 99,
-              ),
-            ),
+            body: SingleChildScrollView(child: body(vm)),
           ),
+        ),
+        // Auto play replaces the page with the item's own route first.
+        GoRoute(
+          path: '/item/:id',
+          builder: (context, state) => const Text('item page'),
         ),
         GoRoute(
           path: Destinations.videoPlayer,
@@ -293,7 +293,27 @@ void main() {
         routerConfig: router,
       ),
     );
+    if (!loadFirst) await tester.runAsync(vm.load);
     await tester.pump(const Duration(milliseconds: 500));
+    return vm;
+  }
+
+  /// Loads [raw] as the detail item and pumps its action row under a router
+  /// with a stub player route. Returns the row's state.
+  Future<DetailActionButtonsState> pumpRow(
+    WidgetTester tester,
+    _ItemsApi api,
+  ) async {
+    await pumpPage(
+      tester,
+      api,
+      (vm) => DetailActionButtons(
+        viewModel: vm,
+        itemId: vm.item!.id,
+        onSelectedMediaSourceChanged: (_) {},
+        maxVisibleButtonsOverride: 99,
+      ),
+    );
     return tester.state(find.byType(DetailActionButtons));
   }
 
@@ -471,6 +491,59 @@ void main() {
     expectPlay(['e1', 'e2'], audio: 1, subtitle: 2);
   });
 
+  testWidgets('a screen-owned controller plays without a row', (
+    tester,
+  ) async {
+    final api = _ItemsApi(_video('owned-1'));
+    await pumpPage(tester, api, (vm) => _Owner(viewModel: vm));
+    final owner = tester.state<_OwnerState>(find.byType(_Owner));
+    await launch(
+      tester,
+      () => owner.actions.playItem(owner.context, owner.widget.viewModel.item!),
+    );
+    expectPlay(['owned-1'], audio: 1, subtitle: 2);
+  });
+
+  testWidgets('a screen-owned controller auto plays once the item loads', (
+    tester,
+  ) async {
+    final api = _ItemsApi(_video('owned-2'));
+    await pumpPage(
+      tester,
+      api,
+      (vm) => _Owner(viewModel: vm, autoPlay: true),
+      loadFirst: false,
+    );
+    await launch(tester, () async {
+      for (var i = 0; i < 40 && manager.plays.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+    });
+    expectPlay(['owned-2'], audio: 1, subtitle: 2);
+  });
+
+  testWidgets('a row auto plays its item once it has loaded', (tester) async {
+    final api = _ItemsApi(_video('row-ap'));
+    await pumpPage(
+      tester,
+      api,
+      (vm) => vm.item == null
+          ? const SizedBox.shrink()
+          : DetailActionButtons(
+              viewModel: vm,
+              itemId: vm.item!.id,
+              onSelectedMediaSourceChanged: (_) {},
+              autoPlay: true,
+            ),
+    );
+    await launch(tester, () async {
+      for (var i = 0; i < 40 && manager.plays.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+    });
+    expectPlay(['row-ap'], audio: 1, subtitle: 2);
+  });
+
   testWidgets('album play', (tester) async {
     Map<String, dynamic> track(String id, int n) => {
       'Id': id,
@@ -495,4 +568,40 @@ void main() {
     );
     expectPlay(['t1', 't2']);
   });
+}
+
+/// A screen that owns its detail actions with no button row, as Kids does.
+class _Owner extends StatefulWidget {
+  const _Owner({required this.viewModel, this.autoPlay = false});
+
+  final ItemDetailViewModel viewModel;
+  final bool autoPlay;
+
+  @override
+  State<_Owner> createState() => _OwnerState();
+}
+
+class _OwnerState extends State<_Owner> {
+  late final actions = DetailActionController(
+    DetailActionStateHost(
+      this,
+      viewModel: widget.viewModel,
+      readItemId: () => widget.viewModel.item?.id,
+    ),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    actions.attach(autoPlay: widget.autoPlay);
+  }
+
+  @override
+  void dispose() {
+    actions.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }

@@ -79,7 +79,12 @@ class DetailActionController extends _DetailActionCore
 
   void _onAttachedViewModelChanged() {
     if (!host.mounted) return;
-    widgetUpdated(itemChanged: false);
+    // The item arriving for the first time is what a row's start is: look
+    // everything up, but keep the tracks the view model picked.
+    final itemId = host.itemId;
+    final firstItem = _syncedItemId == null && itemId != null;
+    if (firstItem) _syncedItemId = itemId;
+    widgetUpdated(itemChanged: firstItem);
     maybeAutoPlay(requested: _autoPlayRequested);
   }
 

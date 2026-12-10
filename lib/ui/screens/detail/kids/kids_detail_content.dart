@@ -57,9 +57,17 @@ class KidsDetailContent extends StatefulWidget {
 }
 
 class _KidsDetailContentState extends State<KidsDetailContent> {
-  // The usual button row, kept off screen. Playing goes through it, so it
-  // starts the same way its Play and Shuffle buttons do.
-  final _actions = GlobalKey<DetailActionButtonsState>();
+  // The usual button row's actions, without the row. Playing goes through
+  // them, so it starts the same way the Play and Shuffle buttons do.
+  late final DetailActionController _actions = DetailActionController(
+    DetailActionStateHost(
+      this,
+      viewModel: widget.viewModel,
+      readItemId: () => widget.viewModel.item?.id,
+      readSelectedMediaSourceId: () => widget.selectedMediaSourceId,
+      onSourceChanged: (id) => widget.onSelectedMediaSourceChanged(id),
+    ),
+  );
   final _rail = GlobalKey<LockedFocusRowState<AggregatedItem>>();
   final _railScroll = ScrollController();
   final _surpriseNode = FocusNode(debugLabel: 'kids-surprise');
@@ -77,7 +85,20 @@ class _KidsDetailContentState extends State<KidsDetailContent> {
   );
 
   @override
+  void initState() {
+    super.initState();
+    _actions.attach(autoPlay: widget.autoPlay);
+  }
+
+  @override
+  void didUpdateWidget(covariant KidsDetailContent oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _actions.hostUpdated(autoPlay: widget.autoPlay);
+  }
+
+  @override
   void dispose() {
+    _actions.dispose();
     _railScroll.dispose();
     _surpriseNode.dispose();
     _loveNode.dispose();
@@ -149,7 +170,7 @@ class _KidsDetailContentState extends State<KidsDetailContent> {
     if (item == null) return;
     final ws = watchStateOf(item);
     unawaited(
-      _actions.currentState?.playItem(
+      _actions.playItem(
         context,
         item,
         resume: _isMovie
@@ -160,7 +181,7 @@ class _KidsDetailContentState extends State<KidsDetailContent> {
   }
 
   void _playEpisode(AggregatedItem episode) => unawaited(
-    _actions.currentState?.playItem(
+    _actions.playItem(
       context,
       episode,
       resume: hasResumePosition(episode),
@@ -169,7 +190,7 @@ class _KidsDetailContentState extends State<KidsDetailContent> {
 
   void _surprise() {
     final series = _vm.item;
-    if (series != null) _actions.currentState?.shuffleItem(context, series);
+    if (series != null) _actions.shuffleItem(context, series);
   }
 
   @override
@@ -352,19 +373,6 @@ class _KidsDetailContentState extends State<KidsDetailContent> {
                     ),
                   );
                 },
-              ),
-            ),
-          ),
-          Offstage(
-            child: ExcludeFocus(
-              child: DetailActionButtons(
-                key: _actions,
-                viewModel: _vm,
-                itemId: item.id,
-                selectedMediaSourceId: widget.selectedMediaSourceId,
-                onSelectedMediaSourceChanged:
-                    widget.onSelectedMediaSourceChanged,
-                autoPlay: widget.autoPlay,
               ),
             ),
           ),

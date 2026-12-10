@@ -2218,3 +2218,42 @@ mixin _DetailPlaybackLauncher
     await context.push(Destinations.trailer(url: trailerUrl));
   }
 }
+
+/// Plays [item] from a chapter start. Shared by every detail style.
+Future<void> _playDetailItemFromChapter(
+  BuildContext context,
+  ItemDetailViewModel viewModel,
+  AggregatedItem item,
+  Duration startPosition,
+  String? mediaSourceId,
+) async {
+  final manager = GetIt.instance<PlaybackManager>();
+  await launchPlayerWhilePreparing(
+    context,
+    manager: manager,
+    destination: Destinations.videoPlayer,
+    startPlayback: (launchSession) async {
+      final forceTranscode = await shouldForceTranscodeForDolbyVisionQueue(
+        context,
+        [item],
+        mediaSourceId: mediaSourceId,
+      );
+      if (!context.mounted) return false;
+      return _runWithDolbyVisionStartupFallbackPrompt(
+        context,
+        manager,
+        () => runPlaybackStart(
+          launchSession,
+          () => manager.playItems(
+            [item],
+            startPosition: startPosition,
+            mediaSourceId: mediaSourceId,
+            pinMediaSource: _isPickedVersion(viewModel, mediaSourceId),
+            enableDirectPlay: !forceTranscode,
+            enableDirectStream: !forceTranscode,
+          ),
+        ),
+      );
+    },
+  );
+}

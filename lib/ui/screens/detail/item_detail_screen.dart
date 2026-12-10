@@ -849,43 +849,6 @@ class _ItemDetailScreenState extends State<ItemDetailScreen>
     );
   }
 
-  Future<void> _playFromChapter(
-    BuildContext context,
-    AggregatedItem item,
-    Duration startPosition,
-    String? mediaSourceId,
-  ) async {
-    final manager = GetIt.instance<PlaybackManager>();
-    await launchPlayerWhilePreparing(
-      context,
-      manager: manager,
-      destination: Destinations.videoPlayer,
-      startPlayback: (launchSession) async {
-        final forceTranscode = await shouldForceTranscodeForDolbyVisionQueue(
-          context,
-          [item],
-          mediaSourceId: mediaSourceId,
-        );
-        if (!context.mounted) return false;
-        return _runWithDolbyVisionStartupFallbackPrompt(
-          context,
-          manager,
-          () => runPlaybackStart(
-            launchSession,
-            () => manager.playItems(
-              [item],
-              startPosition: startPosition,
-              mediaSourceId: mediaSourceId,
-              pinMediaSource: _isPickedVersion(_viewModel, mediaSourceId),
-              enableDirectPlay: !forceTranscode,
-              enableDirectStream: !forceTranscode,
-            ),
-          ),
-        );
-      },
-    );
-  }
-
   Widget _buildModernContent() {
     return ModernDetailContent(
       viewModel: _viewModel,
@@ -900,8 +863,9 @@ class _ItemDetailScreenState extends State<ItemDetailScreen>
       onBackdropItemFocused: _onBackdropItemFocused,
       autoPlay: widget.autoPlay,
       onPlayFromChapter: (position) => unawaited(
-        _playFromChapter(
+        _playDetailItemFromChapter(
           context,
+          _viewModel,
           _viewModel.item!,
           position,
           _selectedMediaSourceId,
@@ -929,8 +893,9 @@ class _ItemDetailScreenState extends State<ItemDetailScreen>
       onBackdropItemFocused: _onBackdropItemFocused,
       autoPlay: widget.autoPlay,
       onPlayFromChapter: (position) => unawaited(
-        _playFromChapter(
+        _playDetailItemFromChapter(
           context,
+          _viewModel,
           _viewModel.item!,
           position,
           _selectedMediaSourceId,
@@ -1030,8 +995,9 @@ class _ItemDetailScreenState extends State<ItemDetailScreen>
                 onBackdropItemFocused: _onBackdropItemFocused,
                 autoPlay: widget.autoPlay,
                 onPlayFromChapter: (position) => unawaited(
-                  _playFromChapter(
+                  _playDetailItemFromChapter(
                     context,
+                    _viewModel,
                     _viewModel.item!,
                     position,
                     _selectedMediaSourceId,
@@ -1164,8 +1130,9 @@ class _ItemDetailScreenState extends State<ItemDetailScreen>
           onActionsExpandedChanged: (val) =>
               setState(() => _actionsExpanded = val),
           onPlayFromChapter: (position) => unawaited(
-            _playFromChapter(
+            _playDetailItemFromChapter(
               context,
+              _viewModel,
               _viewModel.item!,
               position,
               _selectedMediaSourceId,

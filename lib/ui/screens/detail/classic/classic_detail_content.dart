@@ -1781,43 +1781,6 @@ class _DetailContentState extends State<_DetailContent> {
     ];
   }
 
-  Future<void> _playFromChapter(
-    BuildContext context,
-    AggregatedItem item,
-    Duration startPosition,
-    String? mediaSourceId,
-  ) async {
-    final manager = GetIt.instance<PlaybackManager>();
-    await launchPlayerWhilePreparing(
-      context,
-      manager: manager,
-      destination: Destinations.videoPlayer,
-      startPlayback: (launchSession) async {
-        final forceTranscode = await shouldForceTranscodeForDolbyVisionQueue(
-          context,
-          [item],
-          mediaSourceId: mediaSourceId,
-        );
-        if (!context.mounted) return false;
-        return _runWithDolbyVisionStartupFallbackPrompt(
-          context,
-          manager,
-          () => runPlaybackStart(
-            launchSession,
-            () => manager.playItems(
-              [item],
-              startPosition: startPosition,
-              mediaSourceId: mediaSourceId,
-              pinMediaSource: _isPickedVersion(widget.viewModel, mediaSourceId),
-              enableDirectPlay: !forceTranscode,
-              enableDirectStream: !forceTranscode,
-            ),
-          ),
-        );
-      },
-    );
-  }
-
   List<_SectionSpec> _chapterAndExtraSpecs(
     BuildContext context,
     AggregatedItem item,
@@ -1836,8 +1799,9 @@ class _DetailContentState extends State<_DetailContent> {
               item: item,
               imageApi: viewModel.imageApi,
               onPlayFromChapter: (position) => unawaited(
-                _playFromChapter(
+                _playDetailItemFromChapter(
                   context,
+                  widget.viewModel,
                   item,
                   position,
                   selectedMediaSourceId,

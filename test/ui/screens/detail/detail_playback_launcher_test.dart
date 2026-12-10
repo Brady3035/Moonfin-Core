@@ -619,6 +619,33 @@ void main() {
     expect(manager.plays.single.ids.toSet(), {'c1', 'c2', 'c3'});
   });
 
+  testWidgets('a playlist of tracks opens the audio player', (tester) async {
+    Map<String, dynamic> track(String id, int n) => {
+      'Id': id,
+      'Name': id,
+      'Type': 'Audio',
+      'MediaType': 'Audio',
+      'ServerId': 'server-1',
+      'IndexNumber': n,
+    };
+    // No MediaType on the playlist itself, as some servers send it.
+    final api = _ItemsApi({
+      'Id': 'pl-1',
+      'Name': 'pl-1',
+      'Type': 'Playlist',
+      'ServerId': 'server-1',
+      'IsFolder': true,
+    })..children.addAll([track('p1', 1), track('p2', 2)]);
+    final state = await pumpRow(tester, api);
+    expect(state.viewModel.tracks, isNotEmpty);
+    await launch(
+      tester,
+      () => state.playItem(state.context, state.viewModel.item!),
+    );
+    expect(manager.plays, hasLength(1));
+    expect(find.text('audio player'), findsOneWidget);
+  });
+
   testWidgets('album play', (tester) async {
     Map<String, dynamic> track(String id, int n) => {
       'Id': id,

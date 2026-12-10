@@ -1099,13 +1099,25 @@ mixin _DetailPlaybackLauncher
     // are containers whose Type is not 'Audio' and whose MediaType is null,
     // but their play queue is all tracks. Without them here the queue opened
     // in the video player, which formats disc/track as "S1:E2".
-    final isAudio =
-        item.type == 'Audio' ||
-        item.type == 'MusicAlbum' ||
-        item.type == 'AudioBook' ||
-        item.type == 'MusicArtist' ||
-        item.type == 'AlbumArtist' ||
-        mediaType == 'Audio';
+    // A playlist's own MediaType can be missing or say Audio for a mixed
+    // list, so this page's playlist goes by the tracks it will queue.
+    final playlistTracks =
+        item.type == 'Playlist' && item.id == viewModel.item?.id
+        ? (host.playlistTracksOverride ?? viewModel.tracks)
+        : const <AggregatedItem>[];
+    final isAudio = playlistTracks.isNotEmpty
+        ? playlistTracks.every((track) {
+            final trackMediaType = track.rawData['MediaType'] as String?;
+            return track.type == 'Audio' ||
+                track.type == 'AudioBook' ||
+                trackMediaType == 'Audio';
+          })
+        : item.type == 'Audio' ||
+              item.type == 'MusicAlbum' ||
+              item.type == 'AudioBook' ||
+              item.type == 'MusicArtist' ||
+              item.type == 'AlbumArtist' ||
+              mediaType == 'Audio';
 
     final earlyStart = resume
         ? (item.playbackPosition ?? Duration.zero)

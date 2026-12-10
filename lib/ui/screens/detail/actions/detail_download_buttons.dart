@@ -1,6 +1,7 @@
 part of '../item_detail_screen.dart';
 
 class _DownloadButton extends StatefulWidget {
+  final DetailActionController actions;
   final AggregatedItem item;
 
   /// Reads the track the Audio button shows when Download is pressed, since a
@@ -16,6 +17,7 @@ class _DownloadButton extends StatefulWidget {
   final bool suppressAutoScrollToTop;
 
   const _DownloadButton({
+    required this.actions,
     required this.item,
     this.resolveAudioStreamIndex,
     required this.viewModel,
@@ -28,26 +30,11 @@ class _DownloadButton extends StatefulWidget {
     this.suppressAutoScrollToTop = false,
   });
 
-  static void showDownloadOptions(
-    BuildContext context,
-    AggregatedItem item,
-    DownloadService service, {
-    int? audioStreamIndex,
-  }) => _DownloadButtonState._showDownloadOptionsFor(
-    context,
-    item,
-    service,
-    audioStreamIndex: audioStreamIndex,
-  );
-
   @override
   State<_DownloadButton> createState() => _DownloadButtonState();
 }
 
 class _DownloadButtonState extends State<_DownloadButton> {
-  bool _isOffline = false;
-  DownloadService? _downloadService;
-
   static String _originalQualitySubtitle(
     BuildContext context,
     AggregatedItem item, {
@@ -158,132 +145,32 @@ class _DownloadButtonState extends State<_DownloadButton> {
   }
 
   @override
-  void initState() {
-    super.initState();
-    if (GetIt.instance.isRegistered<DownloadService>()) {
-      _downloadService = GetIt.instance<DownloadService>();
-      _downloadService!.addListener(_onChanged);
-    }
-    _checkOffline();
-  }
-
-  @override
-  void dispose() {
-    _downloadService?.removeListener(_onChanged);
-    super.dispose();
-  }
-
-  void _onChanged() => _checkOffline();
-
-  Future<void> _checkOffline() async {
-    final repo = GetIt.instance<OfflineRepository>();
-    final available = await repo.isAvailableOffline(widget.item.id);
-    if (mounted && available != _isOffline) {
-      setState(() => _isOffline = available);
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final downloadService =
-        _downloadService ?? GetIt.instance<DownloadService>();
+    // Rebuilds on every download tick for the live progress label. The
+    // label itself comes from the controller, which the More menu uses too.
     return ListenableBuilder(
-      listenable: downloadService,
+      listenable: GetIt.instance<DownloadService>(),
       builder: (context, _) {
-        final item = widget.item;
-        final batch = downloadService.batchProgressFor(item.id);
-        final progress = downloadService.activeDownloads[item.id];
-        final downloadError = progress?.error;
-
-        // Forward the focus node and arrow wiring the action row assigns to this
-        // slot so the button is reachable by d-pad in every download state.
-        _DetailActionButton wire({
-          required String label,
-          required IconData icon,
-          required VoidCallback onPressed,
-          bool isActive = false,
-          Color? activeColor,
-        }) {
-          return _DetailActionButton(
-            label: label,
-            icon: icon,
-            onPressed: onPressed,
-            isActive: isActive,
-            activeColor: activeColor,
-            focusNode: widget.focusNode,
-            onFocused: widget.onFocused,
-            onArrowUp: widget.onArrowUp,
-            onArrowDown: widget.onArrowDown,
-            onArrowLeft: widget.onArrowLeft,
-            onArrowRight: widget.onArrowRight,
-            suppressAutoScrollToTop: widget.suppressAutoScrollToTop,
-          );
-        }
-
-        if (progress != null &&
-            !progress.isComplete &&
-            progress.error == null) {
-          // Transcoded downloads on the native engine report no byte counts,
-          // so show an ellipsis rather than a misleading "0.0 MB".
-          final label = progress.isFinalizing
-              ? AppLocalizations.of(context).finalizingDownload
-              : progress.isQueued
-              ? AppLocalizations.of(context).queuedDownload
-              : progress.progress >= 0
-              ? '${(progress.progress * 100).toInt()}%'
-              : progress.bytesReceived > 0
-              ? '${(progress.bytesReceived / 1048576).toStringAsFixed(1)} MB'
-              : '…';
-          return wire(
-            label: label,
-            icon: Icons.close,
-            onPressed: () => downloadService.cancelDownload(item.id),
-            isActive: true,
-            activeColor: AppColorScheme.accent,
-          );
-        }
-
-        if (batch != null) {
-          return wire(
-            label: _batchLabel(batch),
-            icon: Icons.close,
-            onPressed: () => downloadService.cancelBatch(item.id),
-            isActive: true,
-            activeColor: AppColorScheme.accent,
-          );
-        }
-
-        if (_isOffline || (progress != null && progress.isComplete)) {
-          return wire(
-            label: AppLocalizations.of(context).downloaded,
-            icon: Icons.download_done,
-            isActive: true,
-            activeColor: const Color(0xFF4CAF50),
-            onPressed: () => _showDownloadOptions(context, downloadService),
-          );
-        }
-
-        if (downloadError != null) {
-          return wire(
-            label: AppLocalizations.of(context).retry,
-            icon: Icons.error_outline,
-            isActive: true,
-            activeColor: const Color(0xFFD32F2F),
-            onPressed: () {
-              if (downloadError.isNotEmpty) {
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(SnackBar(content: Text(downloadError)));
-              }
-              _showDownloadOptions(context, downloadService);
-            },
-          );
-        }
-
-        return wire(
-          label: AppLocalizations.of(context).download,
-          icon: Icons.download_for_offline,
-          onPressed: () => _showDownloadOptions(context, downloadService),
+        final action = widget.actions._downloadAction(
+          context,
+          widget.item,
+          resolveAudioStreamIndex: widget.resolveAudioStreamIndex,
+        );
+        // Forward the focus node and arrow wiring the action row assigns to
+        // this slot so the button is reachable by d-pad in every state.
+        return _DetailActionButton(
+          label: action.label,
+          icon: action.icon,
+          onPressed: action.onPressed,
+          isActive: action.isActive,
+          activeColor: action.activeColor,
+          focusNode: widget.focusNode,
+          onFocused: widget.onFocused,
+          onArrowUp: widget.onArrowUp,
+          onArrowDown: widget.onArrowDown,
+          onArrowLeft: widget.onArrowLeft,
+          onArrowRight: widget.onArrowRight,
+          suppressAutoScrollToTop: widget.suppressAutoScrollToTop,
         );
       },
     );
@@ -325,15 +212,6 @@ class _DownloadButtonState extends State<_DownloadButton> {
       ),
     ),
   );
-
-  void _showDownloadOptions(BuildContext context, DownloadService service) {
-    _showDownloadOptionsFor(
-      context,
-      widget.item,
-      service,
-      audioStreamIndex: widget.resolveAudioStreamIndex?.call(),
-    );
-  }
 
   /// Entry point for the download button. Series, seasons and collections
   /// first ask whether to download everything or only unwatched items; single
@@ -931,7 +809,8 @@ class _DownloadButtonState extends State<_DownloadButton> {
   }
 }
 
-class _DeleteDownloadButton extends StatefulWidget {
+class _DeleteDownloadButton extends StatelessWidget {
+  final DetailActionController actions;
   final AggregatedItem item;
   final FocusNode? focusNode;
   final VoidCallback? onFocused;
@@ -942,6 +821,7 @@ class _DeleteDownloadButton extends StatefulWidget {
   final bool suppressAutoScrollToTop;
 
   const _DeleteDownloadButton({
+    required this.actions,
     required this.item,
     this.focusNode,
     this.onFocused,
@@ -952,79 +832,23 @@ class _DeleteDownloadButton extends StatefulWidget {
     this.suppressAutoScrollToTop = false,
   });
 
-  static Future<void> confirmDelete(
-    BuildContext context,
-    AggregatedItem item, {
-    VoidCallback? onDeleted,
-  }) => _DeleteDownloadButtonState._confirmDelete(
-    context,
-    item,
-    onDeleted: onDeleted,
-  );
-
-  @override
-  State<_DeleteDownloadButton> createState() => _DeleteDownloadButtonState();
-}
-
-class _DeleteDownloadButtonState extends State<_DeleteDownloadButton> {
-  bool _hasFiles = false;
-  bool _checking = true;
-  DownloadService? _downloadService;
-
-  @override
-  void initState() {
-    super.initState();
-    if (GetIt.instance.isRegistered<DownloadService>()) {
-      _downloadService = GetIt.instance<DownloadService>();
-      _downloadService!.addListener(_onDownloadChanged);
-    }
-    _checkFiles();
-  }
-
-  @override
-  void dispose() {
-    _downloadService?.removeListener(_onDownloadChanged);
-    super.dispose();
-  }
-
-  void _onDownloadChanged() => _checkFiles();
-
-  Future<void> _checkFiles() async {
-    final service = GetIt.instance<DownloadService>();
-    final exists = await service.hasDownloadedFiles(widget.item);
-    if (mounted) {
-      setState(() {
-        _hasFiles = exists;
-        _checking = false;
-      });
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    if (_checking || !_hasFiles) return const SizedBox.shrink();
-
+    final action = actions._deleteDownloadAction(context, item);
+    if (action == null) return const SizedBox.shrink();
     return _DetailActionButton(
-      label: AppLocalizations.of(context).deleteDownloadedFiles,
-      icon: Icons.delete_outline,
-      onPressed: () => _confirmDelete(
-        context,
-        widget.item,
-        onDeleted: () {
-          if (mounted) {
-            setState(() => _hasFiles = false);
-          }
-        },
-      ),
-      isActive: true,
-      activeColor: const Color(0xFFFF4757),
-      focusNode: widget.focusNode,
-      onFocused: widget.onFocused,
-      onArrowUp: widget.onArrowUp,
-      onArrowDown: widget.onArrowDown,
-      onArrowLeft: widget.onArrowLeft,
-      onArrowRight: widget.onArrowRight,
-      suppressAutoScrollToTop: widget.suppressAutoScrollToTop,
+      label: action.label,
+      icon: action.icon,
+      onPressed: action.onPressed,
+      isActive: action.isActive,
+      activeColor: action.activeColor,
+      focusNode: focusNode,
+      onFocused: onFocused,
+      onArrowUp: onArrowUp,
+      onArrowDown: onArrowDown,
+      onArrowLeft: onArrowLeft,
+      onArrowRight: onArrowRight,
+      suppressAutoScrollToTop: suppressAutoScrollToTop,
     );
   }
 
@@ -1085,5 +909,121 @@ class _DeleteDownloadButtonState extends State<_DeleteDownloadButton> {
         }
       }
     }
+  }
+}
+
+/// The download and delete-download actions, resolved once for the row's
+/// buttons, the More menu and Nouveau, so all of them show the same state.
+mixin _DetailDownloadActions on _DetailActionCore {
+  _DetailActionButton _downloadAction(
+    BuildContext context,
+    AggregatedItem item, {
+    int? Function()? resolveAudioStreamIndex,
+  }) {
+    final l10n = AppLocalizations.of(context);
+    final service = GetIt.instance.isRegistered<DownloadService>()
+        ? GetIt.instance<DownloadService>()
+        : null;
+    void showOptions() {
+      if (service == null) return;
+      _DownloadButtonState._showDownloadOptionsFor(
+        context,
+        item,
+        service,
+        audioStreamIndex: resolveAudioStreamIndex?.call(),
+      );
+    }
+
+    final progress = service?.activeDownloads[item.id];
+    final batch = service?.batchProgressFor(item.id);
+    final downloadError = progress?.error;
+
+    if (progress != null && !progress.isComplete && downloadError == null) {
+      // Transcoded downloads on the native engine report no byte counts,
+      // so show an ellipsis rather than a misleading "0.0 MB".
+      final label = progress.isFinalizing
+          ? l10n.finalizingDownload
+          : progress.isQueued
+          ? l10n.queuedDownload
+          : progress.progress >= 0
+          ? '${(progress.progress * 100).toInt()}%'
+          : progress.bytesReceived > 0
+          ? '${(progress.bytesReceived / 1048576).toStringAsFixed(1)} MB'
+          : '…';
+      return _DetailActionButton(
+        label: label,
+        icon: Icons.close,
+        onPressed: () => service!.cancelDownload(item.id),
+        isActive: true,
+        activeColor: AppColorScheme.accent,
+      );
+    }
+
+    if (batch != null) {
+      return _DetailActionButton(
+        label: _DownloadButtonState._batchLabel(batch),
+        icon: Icons.close,
+        onPressed: () => service!.cancelBatch(item.id),
+        isActive: true,
+        activeColor: AppColorScheme.accent,
+      );
+    }
+
+    if (_itemDownloaded || (progress != null && progress.isComplete)) {
+      return _DetailActionButton(
+        label: l10n.downloaded,
+        icon: Icons.download_done,
+        isActive: true,
+        activeColor: const Color(0xFF4CAF50),
+        onPressed: showOptions,
+      );
+    }
+
+    if (downloadError != null) {
+      return _DetailActionButton(
+        label: l10n.retry,
+        icon: Icons.error_outline,
+        isActive: true,
+        activeColor: const Color(0xFFD32F2F),
+        onPressed: () {
+          if (downloadError.isNotEmpty) {
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text(downloadError)));
+          }
+          showOptions();
+        },
+      );
+    }
+
+    return _DetailActionButton(
+      label: l10n.download,
+      icon: Icons.download_for_offline,
+      onPressed: showOptions,
+    );
+  }
+
+  /// Null while the item has no downloaded files.
+  _DetailActionButton? _deleteDownloadAction(
+    BuildContext context,
+    AggregatedItem item,
+  ) {
+    if (!_availableOffline || !_itemDownloaded) return null;
+    return _DetailActionButton(
+      label: AppLocalizations.of(context).deleteDownloadedFiles,
+      icon: Icons.delete_outline,
+      onPressed: () => _DeleteDownloadButton._confirmDelete(
+        context,
+        item,
+        onDeleted: () {
+          if (!host.mounted) return;
+          _availableOffline = false;
+          _itemDownloaded = false;
+          notifyListeners();
+        },
+      ),
+      isActive: true,
+      activeColor: const Color(0xFFFF4757),
+    );
   }
 }

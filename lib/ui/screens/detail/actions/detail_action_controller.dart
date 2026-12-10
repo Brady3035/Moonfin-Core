@@ -4,7 +4,11 @@ part of '../item_detail_screen.dart';
 /// server pickers, downloads, recordings and the rating and admin dialogs.
 /// The button row draws from it and rebuilds when it notifies.
 class DetailActionController extends _DetailActionCore
-    with _DetailTrackAndServerActions, _DetailDialogs, _DetailPlaybackLauncher {
+    with
+        _DetailTrackAndServerActions,
+        _DetailDialogs,
+        _DetailPlaybackLauncher,
+        _DetailDownloadActions {
   DetailActionController(super.host);
 
   /// Starts following downloads and asks for what the item's actions need.
@@ -25,6 +29,7 @@ class DetailActionController extends _DetailActionCore
   void widgetUpdated({required bool itemChanged}) {
     if (itemChanged) {
       _availableOffline = false;
+      _itemDownloaded = false;
       _checkOffline();
       _loadRecordingOwners();
     }
@@ -61,7 +66,12 @@ abstract class _DetailActionCore extends ChangeNotifier {
   Timer? _indexPrefetchTimer;
   String? _indexPrefetchKey;
 
+  /// Any of the item's files is downloaded (any episode for a series or
+  /// season). Gates the delete-download action.
   bool _availableOffline = false;
+
+  /// The item itself is downloaded: what the download action shows.
+  bool _itemDownloaded = false;
   DownloadService? _downloadService;
 
   void _onDownloadChanged() => _checkOffline();
@@ -85,9 +95,15 @@ abstract class _DetailActionCore extends ChangeNotifier {
       final row = await repo.getItem(item.id);
       available = row != null && row.downloadStatus == 2;
     }
+    final itemDownloaded = item.type == 'Season' || item.type == 'Series'
+        ? await repo.isAvailableOffline(item.id)
+        : available;
 
-    if (host.mounted && available != _availableOffline) {
+    if (host.mounted &&
+        (available != _availableOffline ||
+            itemDownloaded != _itemDownloaded)) {
       _availableOffline = available;
+      _itemDownloaded = itemDownloaded;
       notifyListeners();
     }
   }

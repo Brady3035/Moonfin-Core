@@ -228,6 +228,8 @@ void main() {
         .thenAnswer((_) async => const []);
     when(() => GetIt.instance<OfflineRepository>().getSeasonEpisodes(any()))
         .thenAnswer((_) async => const []);
+    when(() => GetIt.instance<OfflineRepository>().isAvailableOffline(any()))
+        .thenAnswer((_) async => false);
     final seerrStore = PreferenceStore();
     await seerrStore.init();
     GetIt.instance.registerSingleton<SeerrPreferences>(
@@ -578,6 +580,11 @@ void main() {
         ),
         'Downloaded',
       ),
+      // Since #358 the menu shares the row button's states, Retry included.
+      'failed': (
+        const DownloadProgress(itemId: 'item-1', fileName: 'f', error: 'boom'),
+        'Retry',
+      ),
     };
 
     for (final MapEntry(key: name, value: (progress, label))
@@ -588,6 +595,31 @@ void main() {
         expect(labels, contains(label));
       });
     }
+
+    testWidgets('a failed download shows Retry on the row', (tester) async {
+      when(() => downloads.activeDownloads).thenReturn({
+        'item-1': const DownloadProgress(
+          itemId: 'item-1',
+          fileName: 'f',
+          error: 'boom',
+        ),
+      });
+      final vm = await loadItem(_cases['Movie unwatched']!);
+      await pumpRow(tester, vm);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(_actionSignature(tester), contains('Retry|e238|A'));
+    });
+
+    testWidgets('an offline copy offers Delete in the menu', (tester) async {
+      final row = _Row();
+      when(() => row.downloadStatus).thenReturn(2);
+      final offline = GetIt.instance<OfflineRepository>();
+      when(() => offline.getItem(any())).thenAnswer((_) async => row);
+      when(() => offline.isAvailableOffline(any()))
+          .thenAnswer((_) async => true);
+      final labels = await menuLabels(tester);
+      expect(labels, containsAll(['Downloaded', 'Delete Downloaded Files']));
+    });
   });
 }
 
@@ -596,4 +628,5 @@ bool _downloadish(String label) =>
     label.contains('%') ||
     label.contains('MB') ||
     label.contains('Queued') ||
+    label.contains('Retry') ||
     label.contains('Finaliz');

@@ -1897,6 +1897,7 @@ class DetailActionButtonsState extends State<DetailActionButtons>
     }
     if (button is _DownloadButton) {
       return _DownloadButton(
+        actions: button.actions,
         item: button.item,
         resolveAudioStreamIndex: button.resolveAudioStreamIndex,
         viewModel: button.viewModel,
@@ -1911,6 +1912,7 @@ class DetailActionButtonsState extends State<DetailActionButtons>
     }
     if (button is _DeleteDownloadButton) {
       return _DeleteDownloadButton(
+        actions: button.actions,
         item: button.item,
         focusNode: focusNode,
         onFocused: onFocused,
@@ -2198,21 +2200,37 @@ class DetailActionButtonsState extends State<DetailActionButtons>
         ?_actionForOverflow(context, btn),
     ];
     if (actions.isEmpty) return;
+    // Rebuilt on download ticks and controller changes, so a download row
+    // shows live progress like the button on the row does.
+    final listenable = Listenable.merge([
+      _actions,
+      if (GetIt.instance.isRegistered<DownloadService>())
+        GetIt.instance<DownloadService>(),
+    ]);
     final selected = await showStyledPlayerDialog<VoidCallback>(
       context,
       title: l10n.spotlightMoreActions,
-      builder: (dialogContext) => ListView.builder(
-        shrinkWrap: true,
-        itemCount: actions.length,
-        itemBuilder: (rowContext, index) {
-          final action = actions[index];
-          return _SpotlightOverflowTile(
-            action: action,
-            autofocus: index == 0,
-            onTap: () => Navigator.pop(rowContext, action.onPressed),
-            onLongPress: action.onLongPress == null
-                ? null
-                : () => Navigator.pop(rowContext, action.onLongPress),
+      builder: (dialogContext) => ListenableBuilder(
+        listenable: listenable,
+        builder: (listContext, _) {
+          final live = <_DetailActionButton>[
+            for (final btn in extraButtons)
+              if (mounted) ?_actionForOverflow(context, btn),
+          ];
+          return ListView.builder(
+            shrinkWrap: true,
+            itemCount: live.length,
+            itemBuilder: (rowContext, index) {
+              final action = live[index];
+              return _SpotlightOverflowTile(
+                action: action,
+                autofocus: index == 0,
+                onTap: () => Navigator.pop(rowContext, action.onPressed),
+                onLongPress: action.onLongPress == null
+                    ? null
+                    : () => Navigator.pop(rowContext, action.onLongPress),
+              );
+            },
           );
         },
       ),
@@ -2232,116 +2250,18 @@ class DetailActionButtonsState extends State<DetailActionButtons>
       return button;
     }
     if (button is _DownloadButton) {
-      return _buildDownloadDetailAction(
+      return _actions._downloadAction(
         context,
         button.item,
-        button.resolveAudioStreamIndex,
+        resolveAudioStreamIndex: button.resolveAudioStreamIndex,
       );
     }
     if (button is _DeleteDownloadButton) {
-      return _buildDeleteDetailAction(context, button.item);
+      return _actions._deleteDownloadAction(context, button.item);
     }
     return null;
   }
 
-  _DetailActionButton _buildDownloadDetailAction(
-    BuildContext context,
-    AggregatedItem item,
-    int? Function()? resolveAudioStreamIndex,
-  ) {
-    final l10n = AppLocalizations.of(context);
-    final downloadService = GetIt.instance.isRegistered<DownloadService>()
-        ? GetIt.instance<DownloadService>()
-        : null;
-    final progress = downloadService?.activeDownloads[item.id];
-    final batch = downloadService?.batchProgressFor(item.id);
-
-    if (progress != null && !progress.isComplete && progress.error == null) {
-      final label = progress.isFinalizing
-          ? l10n.finalizingDownload
-          : progress.isQueued
-          ? l10n.queuedDownload
-          : progress.progress >= 0
-          ? '${(progress.progress * 100).toInt()}%'
-          : progress.bytesReceived > 0
-          ? '${(progress.bytesReceived / 1048576).toStringAsFixed(1)} MB'
-          : '…';
-      return _DetailActionButton(
-        label: label,
-        icon: Icons.close,
-        onPressed: () => downloadService?.cancelDownload(item.id),
-        isActive: true,
-        activeColor: AppColorScheme.accent,
-      );
-    }
-
-    if (batch != null) {
-      return _DetailActionButton(
-        label: _DownloadButtonState._batchLabel(batch),
-        icon: Icons.close,
-        onPressed: () => downloadService!.cancelBatch(item.id),
-        isActive: true,
-        activeColor: AppColorScheme.accent,
-      );
-    }
-
-    if (_actions._availableOffline ||
-        (progress != null && progress.isComplete)) {
-      return _DetailActionButton(
-        label: l10n.downloaded,
-        icon: Icons.download_done,
-        isActive: true,
-        activeColor: const Color(0xFF4CAF50),
-        onPressed: () {
-          if (downloadService != null) {
-            _DownloadButton.showDownloadOptions(
-              context,
-              item,
-              downloadService,
-              audioStreamIndex: resolveAudioStreamIndex?.call(),
-            );
-          }
-        },
-      );
-    }
-
-    return _DetailActionButton(
-      label: l10n.download,
-      icon: Icons.download_for_offline,
-      onPressed: () {
-        if (downloadService != null) {
-          _DownloadButton.showDownloadOptions(
-            context,
-            item,
-            downloadService,
-            audioStreamIndex: resolveAudioStreamIndex?.call(),
-          );
-        }
-      },
-    );
-  }
-
-  _DetailActionButton _buildDeleteDetailAction(
-    BuildContext context,
-    AggregatedItem item,
-  ) {
-    final l10n = AppLocalizations.of(context);
-    return _DetailActionButton(
-      label: l10n.deleteDownloadedFiles,
-      icon: Icons.delete_outline,
-      onPressed: () => _DeleteDownloadButton.confirmDelete(
-        context,
-        item,
-        onDeleted: () {
-          if (mounted) {
-            setState(() => _actions._availableOffline = false);
-          }
-        },
-      ),
-      isActive: true,
-      activeColor: const Color(0xFFFF4757),
-    );
-  }
 
   /// The count-based overflow decision, extracted pure so the Spotlight cap
   /// (Play + 3 secondaries + ellipsis, strictly) is pinned by tests.
@@ -3096,6 +3016,7 @@ class DetailActionButtonsState extends State<DetailActionButtons>
         ),
       if (canShowDownloadActions && shows(DetailButton.download))
         DetailButton.download: _DownloadButton(
+          actions: _actions,
           // Led by the picked version so the size estimate and the download
           // follow it.
           item: withPreferredMediaSource(item, widget.selectedMediaSourceId),
@@ -3107,7 +3028,10 @@ class DetailActionButtonsState extends State<DetailActionButtons>
       if (canShowDownloadActions &&
           shows(DetailButton.deleteFiles) &&
           _actions._availableOffline)
-        DetailButton.deleteFiles: _DeleteDownloadButton(item: item),
+        DetailButton.deleteFiles: _DeleteDownloadButton(
+          actions: _actions,
+          item: item,
+        ),
       if ((item.type == 'Episode' || item.type == 'Season') &&
           item.seriesId != null &&
           shows(DetailButton.goToSeries))

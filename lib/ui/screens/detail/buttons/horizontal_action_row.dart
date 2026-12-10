@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../../../../util/platform_detection.dart';

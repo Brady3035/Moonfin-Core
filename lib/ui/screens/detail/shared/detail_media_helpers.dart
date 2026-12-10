@@ -298,8 +298,7 @@ String detailBackdropKey(BackgroundService backgrounds, AggregatedItem item) =>
     '${item.id}|${backgrounds.backdropUrlsFor(item).join('|')}';
 
 /// [queue] with [parts] playing right after [target], or unchanged when the
-/// target isn't the item at [startIndex]. Public for its tests. Every
-/// production caller lives in this file.
+/// target isn't the item at [startIndex]. Used by `detail_playback_launcher.dart`.
 List<AggregatedItem> queueWithAdditionalParts(
   List<AggregatedItem> queue, {
   required int startIndex,
@@ -359,8 +358,8 @@ Future<List<dynamic>> audiobookSiblingsRaw(
 }
 
 /// Whether Android TV playback of [queue] must stream a Dolby Vision
-/// transcode instead of direct playing the original. Public and annotated for
-/// the gate regression tests; every production caller lives in this file.
+/// transcode instead of direct playing the original. Used by
+/// `detail_playback_launcher.dart`.
 Future<bool> shouldForceTranscodeForDolbyVisionQueue(
   BuildContext context,
   List<AggregatedItem> queue, {
@@ -666,7 +665,7 @@ int detailGroupWeight(Iterable<String> names) =>
 /// titles unreadable on a phone. An episode with no title of its own still
 /// gets the spelled out label, since a bare number says nothing on its own.
 ///
-/// Public for the title tests. Every production caller lives in this file.
+/// Used by `detail_episode_card.dart`.
 String episodeCardTitle(BuildContext context, String name, int? number) {
   if (name.isEmpty) {
     return number == null

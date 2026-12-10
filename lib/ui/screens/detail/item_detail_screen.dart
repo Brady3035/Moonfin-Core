@@ -151,7 +151,6 @@ part 'sections/detail_metadata_section.dart';
 part 'sections/detail_next_up_card.dart';
 part 'sections/detail_seasons_row.dart';
 part 'sections/detail_section_header.dart';
-part 'sections/detail_seerr_actions.dart';
 part 'sections/detail_similar_row.dart';
 
 const _textShadows = detailTextShadows;

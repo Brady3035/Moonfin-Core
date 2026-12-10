@@ -935,9 +935,11 @@ class _FrostDetailContentState extends State<FrostDetailContent>
       fullWidthPrimary: phone,
       centerRow: true,
       overflowAsMenu: true,
-      maxVisibleButtonsOverride: prefLimit > 0
-          ? math.min(prefLimit + 1, cap)
-          : cap,
+      maxVisibleButtonsOverride: DetailButtonCapacity.resolveMaxVisible(
+        prefLimit: prefLimit,
+        autoCap: cap,
+        hardCap: true,
+      ),
       capsAll: true,
       actionsExpanded: widget.actionsExpanded,
       onActionsExpandedChanged: widget.onActionsExpandedChanged,

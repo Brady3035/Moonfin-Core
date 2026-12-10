@@ -10,7 +10,7 @@ void main() {
     bool isModernMobile = false,
     bool overflowAsMenu = false,
     bool userArranged = false,
-  }) => DetailActionButtonsState.usesTwoColumnLayout(
+  }) => DetailButtonCapacity.usesTwoColumnLayout(
     itemType: type,
     isModernMobile: isModernMobile,
     overflowAsMenu: overflowAsMenu,

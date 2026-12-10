@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -536,7 +534,11 @@ class _QuickLookDetailContentState extends State<QuickLookDetailContent>
       modernStyle: true,
       fullWidthPrimary: !landscape,
       overflowAsMenu: true,
-      maxVisibleButtonsOverride: prefLimit > 0 ? math.min(prefLimit + 1, 6) : 6,
+      maxVisibleButtonsOverride: DetailButtonCapacity.resolveMaxVisible(
+        prefLimit: prefLimit,
+        autoCap: 6,
+        hardCap: true,
+      ),
       capsAll: true,
       actionsExpanded: widget.actionsExpanded,
       onActionsExpandedChanged: widget.onActionsExpandedChanged,

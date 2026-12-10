@@ -560,7 +560,7 @@ class _PremiereDetailContentState extends State<PremiereDetailContent>
     final kidsMode = widget.prefs.get(UserPreferences.kidsModeEnabled);
     // Left on Auto, a TV would line up every button it has. Play, four
     // circles and the ellipsis keep the row the width of the title.
-    final auto = widget.prefs.get(UserPreferences.detailButtonsMaxVisible) == 0;
+    final prefLimit = widget.prefs.get(UserPreferences.detailButtonsMaxVisible);
     final buttons = DetailActionButtons(
       key: actionsKey,
       controller: pageActions,
@@ -579,7 +579,10 @@ class _PremiereDetailContentState extends State<PremiereDetailContent>
       fullWidthPrimary: !landscape,
       centerRow: true,
       overflowAsMenu: !kidsMode,
-      maxVisibleButtonsOverride: auto && landscape ? 6 : null,
+      maxVisibleButtonsOverride: DetailButtonCapacity.resolveMaxVisible(
+        prefLimit: prefLimit,
+        autoCap: landscape ? 6 : null,
+      ),
       actionsExpanded: widget.actionsExpanded,
       onActionsExpandedChanged: widget.onActionsExpandedChanged,
       omitTrackButtons: true,

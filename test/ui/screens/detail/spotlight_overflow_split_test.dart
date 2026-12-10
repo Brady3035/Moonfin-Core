@@ -12,7 +12,7 @@ void main() {
   // maxVisible - 1: Play + 3 secondaries + the ellipsis slot.
   group('spotlight landscape (override 5)', () {
     ({int visibleCount, bool needsOverflow}) split(int totalButtons) =>
-        DetailActionButtonsState.countSplit(
+        DetailButtonCapacity.countSplit(
           totalButtons: totalButtons,
           maxVisible: 5,
           isModernMobile: false,
@@ -42,7 +42,7 @@ void main() {
   // the tile row holds 3 secondaries + the ellipsis.
   group('spotlight portrait (override 4, modern mobile)', () {
     ({int visibleCount, bool needsOverflow}) split(int totalButtons) =>
-        DetailActionButtonsState.countSplit(
+        DetailButtonCapacity.countSplit(
           totalButtons: totalButtons,
           maxVisible: 4,
           isModernMobile: true,
@@ -67,7 +67,7 @@ void main() {
 
   group('legacy modes are untouched', () {
     test('a row exactly at the cap stays inline', () {
-      final result = DetailActionButtonsState.countSplit(
+      final result = DetailButtonCapacity.countSplit(
         totalButtons: 5,
         maxVisible: 5,
         isModernMobile: false,
@@ -78,7 +78,7 @@ void main() {
     });
 
     test('one over the cap overflows', () {
-      final result = DetailActionButtonsState.countSplit(
+      final result = DetailButtonCapacity.countSplit(
         totalButtons: 6,
         maxVisible: 5,
         isModernMobile: false,
@@ -91,7 +91,7 @@ void main() {
   });
 
   test('without a count cap the width heuristic stays in charge', () {
-    final result = DetailActionButtonsState.countSplit(
+    final result = DetailButtonCapacity.countSplit(
       totalButtons: 12,
       maxVisible: 5,
       isModernMobile: false,
@@ -104,7 +104,7 @@ void main() {
   group('user preference limit overrides', () {
     test('prefLimit = 1 (Play only) folds secondary buttons into More menu', () {
       // prefLimit == 1 sets maxVisible: 2, countCapped: true
-      final result = DetailActionButtonsState.countSplit(
+      final result = DetailButtonCapacity.countSplit(
         totalButtons: 5,
         maxVisible: 2,
         isModernMobile: false,
@@ -117,7 +117,7 @@ void main() {
     });
 
     test('prefLimit = 1 with only Play button does not overflow', () {
-      final result = DetailActionButtonsState.countSplit(
+      final result = DetailButtonCapacity.countSplit(
         totalButtons: 1,
         maxVisible: 2,
         isModernMobile: false,
@@ -129,7 +129,7 @@ void main() {
 
     test('prefLimit = 8 allows 8 inline buttons before overflowing', () {
       // prefLimit == 8 sets maxVisible: 9, countCapped: true
-      final inline = DetailActionButtonsState.countSplit(
+      final inline = DetailButtonCapacity.countSplit(
         totalButtons: 8,
         maxVisible: 9,
         isModernMobile: false,
@@ -138,7 +138,7 @@ void main() {
       );
       expect(inline.needsOverflow, isFalse);
 
-      final overflow = DetailActionButtonsState.countSplit(
+      final overflow = DetailButtonCapacity.countSplit(
         totalButtons: 9,
         maxVisible: 9,
         isModernMobile: false,
@@ -150,7 +150,7 @@ void main() {
     });
 
     test('prefLimit = -1 (All/unlimited) disables count cap', () {
-      final result = DetailActionButtonsState.countSplit(
+      final result = DetailButtonCapacity.countSplit(
         totalButtons: 15,
         maxVisible: 5,
         isModernMobile: false,

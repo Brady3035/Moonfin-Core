@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -1477,9 +1476,12 @@ class _MarqueeDetailContentState extends State<MarqueeDetailContent>
       },
       overflowAsMenu: true,
       // A compact screen's row shows one button more for the same count.
-      maxVisibleButtonsOverride:
-          (prefLimit > 0 ? math.min(prefLimit + 1, cap) : cap) -
-          (detailIsCompact(context) ? 1 : 0),
+      maxVisibleButtonsOverride: DetailButtonCapacity.resolveMaxVisible(
+        prefLimit: prefLimit,
+        autoCap: cap,
+        hardCap: true,
+        compactAdjustment: detailIsCompact(context) ? 1 : 0,
+      ),
       actionsExpanded: detached ? null : widget.actionsExpanded,
       onActionsExpandedChanged: detached
           ? null

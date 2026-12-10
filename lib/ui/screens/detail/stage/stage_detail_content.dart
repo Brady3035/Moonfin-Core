@@ -433,11 +433,14 @@ class _StageDetailContentState extends State<StageDetailContent>
     // and narrow windows are capped at five.
     final kidsMode = widget.prefs.get(UserPreferences.kidsModeEnabled);
     final prefLimit = widget.prefs.get(UserPreferences.detailButtonsMaxVisible);
-    final limit = prefLimit > 0 ? prefLimit + 1 : null;
     final measured = landscape && !detailIsCompact(context);
     final int? maxVisible = kidsMode
         ? 4
-        : (measured ? limit : math.min(limit ?? 5, 5));
+        : DetailButtonCapacity.resolveMaxVisible(
+            prefLimit: prefLimit,
+            autoCap: measured ? null : 5,
+            hardCap: !measured,
+          );
 
     // Down from the buttons skips the column beside them on a TV, since that
     // column is reached by going right.

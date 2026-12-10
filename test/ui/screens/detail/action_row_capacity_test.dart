@@ -6,7 +6,7 @@ import 'package:moonfin/ui/screens/detail/item_detail_screen.dart';
 
 void main() {
   ({int circles, double spacing}) layout(double width, {double scale = 1.0}) =>
-      DetailActionButtonsState.stackedRowLayout(width, scale: scale);
+      DetailButtonCapacity.stackedRowLayout(width, scale: scale);
 
   // How wide a line of the circles is with the gap the layout picked.
   double line(double width, {double scale = 1.0}) {
@@ -55,7 +55,7 @@ void main() {
   });
 
   int inline(double width, {double scale = 1.0}) =>
-      DetailActionButtonsState.inlineRowCapacity(
+      DetailButtonCapacity.inlineRowCapacity(
         width,
         8.0 * scale,
         scale: scale,
@@ -76,5 +76,94 @@ void main() {
 
   test('a wide hero holds more than Spotlight ever shows', () {
     expect(inline(1100), greaterThan(5));
+  });
+
+  group('resolveMaxVisible', () {
+    test('soft cap honours -1 as uncapped, >0 as prefLimit + 1, 0 as autoCap', () {
+      expect(
+        DetailButtonCapacity.resolveMaxVisible(prefLimit: -1, autoCap: 5),
+        isNull,
+      );
+      expect(
+        DetailButtonCapacity.resolveMaxVisible(prefLimit: 0, autoCap: 5),
+        5,
+      );
+      expect(
+        DetailButtonCapacity.resolveMaxVisible(prefLimit: 3, autoCap: 5),
+        4,
+      );
+      expect(
+        DetailButtonCapacity.resolveMaxVisible(prefLimit: 8, autoCap: 5),
+        9,
+      );
+      expect(
+        DetailButtonCapacity.resolveMaxVisible(prefLimit: 0),
+        isNull,
+      );
+    });
+
+    test('hard cap clamps positive limits to autoCap and ignores -1', () {
+      expect(
+        DetailButtonCapacity.resolveMaxVisible(
+          prefLimit: -1,
+          autoCap: 6,
+          hardCap: true,
+        ),
+        6,
+      );
+      expect(
+        DetailButtonCapacity.resolveMaxVisible(
+          prefLimit: 0,
+          autoCap: 6,
+          hardCap: true,
+        ),
+        6,
+      );
+      expect(
+        DetailButtonCapacity.resolveMaxVisible(
+          prefLimit: 3,
+          autoCap: 6,
+          hardCap: true,
+        ),
+        4,
+      );
+      expect(
+        DetailButtonCapacity.resolveMaxVisible(
+          prefLimit: 10,
+          autoCap: 6,
+          hardCap: true,
+        ),
+        6,
+      );
+    });
+
+    test('compactAdjustment subtracts from a non-null resolved cap', () {
+      expect(
+        DetailButtonCapacity.resolveMaxVisible(
+          prefLimit: 0,
+          autoCap: 6,
+          hardCap: true,
+          compactAdjustment: 1,
+        ),
+        5,
+      );
+      expect(
+        DetailButtonCapacity.resolveMaxVisible(
+          prefLimit: 3,
+          autoCap: 6,
+          hardCap: true,
+          compactAdjustment: 1,
+        ),
+        3,
+      );
+      expect(
+        DetailButtonCapacity.resolveMaxVisible(
+          prefLimit: -1,
+          autoCap: 5,
+          compactAdjustment: 1,
+        ),
+        isNull,
+      );
+    });
   });
 }

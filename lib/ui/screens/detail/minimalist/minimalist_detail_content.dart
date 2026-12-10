@@ -374,18 +374,11 @@ class _MinimalistDetailContentState extends State<MinimalistDetailContent> {
     }
 
     final prefLimit = widget.prefs.get(UserPreferences.detailButtonsMaxVisible);
-    final int? maxVisibleOverride;
-    final bool overflowAsMenu;
-    if (prefLimit == -1) {
-      maxVisibleOverride = null;
-      overflowAsMenu = false;
-    } else if (prefLimit > 0) {
-      maxVisibleOverride = prefLimit + 1;
-      overflowAsMenu = true;
-    } else {
-      maxVisibleOverride = landscape ? 5 : 4;
-      overflowAsMenu = true;
-    }
+    final maxVisibleOverride = DetailButtonCapacity.resolveMaxVisible(
+      prefLimit: prefLimit,
+      autoCap: landscape ? 5 : 4,
+    );
+    final overflowAsMenu = prefLimit != -1;
 
     return _actionButtons(
       landscape,

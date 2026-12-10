@@ -47,6 +47,7 @@ import '../detail_layout_metrics.dart';
 import '../item_detail_screen.dart'
     show
         DetailActionButtons,
+        DetailButtonCapacity,
         ExpandableBiography,
         PersonDates,
         detailEndsAt,
@@ -1244,18 +1245,11 @@ class _SpotlightDetailContentState extends State<SpotlightDetailContent> {
         ? _cardFocusNodes[cards.first.id]
         : null;
     final prefLimit = widget.prefs.get(UserPreferences.detailButtonsMaxVisible);
-    final int? maxVisibleOverride;
-    final bool overflowAsMenu;
-    if (prefLimit == -1) {
-      maxVisibleOverride = null;
-      overflowAsMenu = false;
-    } else if (prefLimit > 0) {
-      maxVisibleOverride = prefLimit + 1;
-      overflowAsMenu = true;
-    } else {
-      maxVisibleOverride = _landscape ? 5 : 4;
-      overflowAsMenu = true;
-    }
+    final maxVisibleOverride = DetailButtonCapacity.resolveMaxVisible(
+      prefLimit: prefLimit,
+      autoCap: _landscape ? 5 : 4,
+    );
+    final overflowAsMenu = prefLimit != -1;
 
     return DetailActionButtons(
       viewModel: _vm,

@@ -13,7 +13,7 @@ void main() {
   const spacing = 8.0;
 
   double worstWidth(int buttonCount, [double playFocused = 140.0]) =>
-      DetailActionButtonsState.modernRowWorstWidth(
+      DetailButtonCapacity.modernRowWorstWidth(
         buttonCount,
         spacing,
         playFocused,
@@ -46,7 +46,7 @@ void main() {
   // The spacing comes in already scaled, so only the buttons grow here.
   test('the same row at the extra large UI scale asks for 565', () {
     expect(
-      DetailActionButtonsState.modernRowWorstWidth(5, spacing, 140, scale: 1.3),
+      DetailButtonCapacity.modernRowWorstWidth(5, spacing, 140, scale: 1.3),
       closeTo(565, 0.001),
     );
   });

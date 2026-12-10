@@ -139,6 +139,23 @@ abstract class _DetailActionCore extends ChangeNotifier {
 
   final DetailActionHost host;
 
+  // A screen can drop a controller while its own host stays mounted (a new
+  // view model, Marquee's next pick), so lookups still in flight may finish
+  // after dispose. They only end in a notify, which is dropped then.
+  bool _disposed = false;
+
+  @override
+  void notifyListeners() {
+    if (_disposed) return;
+    super.notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
   ItemDetailViewModel get viewModel => host.viewModel;
 
   int? get _selectedAudioIndex => viewModel.selectedAudioIndex;

@@ -2251,7 +2251,11 @@ class DetailActionButtonsState extends State<DetailActionButtons>
     if (selected != null) {
       // Let the pop and focus restore settle first, since several actions
       // immediately open a dialog of their own.
-      WidgetsBinding.instance.addPostFrameCallback((_) => selected());
+      // The actions run from the row, so not once it has gone: the menu
+      // stays up while the page under it changes.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) selected();
+      });
     }
   }
 

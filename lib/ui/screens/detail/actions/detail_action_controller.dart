@@ -176,9 +176,15 @@ abstract class _DetailActionCore extends ChangeNotifier {
       final row = await repo.getItem(item.id);
       available = row != null && row.downloadStatus == 2;
     }
-    final itemDownloaded = item.type == 'Season' || item.type == 'Series'
-        ? await repo.isAvailableOffline(item.id)
-        : available;
+    // What OfflineRepository.isAvailableOffline checks, which the row's
+    // download button used before it shared this state.
+    final bool itemDownloaded;
+    if (item.type == 'Season' || item.type == 'Series') {
+      final row = await repo.getItem(item.id);
+      itemDownloaded = row != null && row.downloadStatus == 2;
+    } else {
+      itemDownloaded = available;
+    }
 
     if (host.mounted &&
         (available != _availableOffline ||

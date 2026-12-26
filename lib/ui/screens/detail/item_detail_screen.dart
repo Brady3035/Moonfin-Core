@@ -392,6 +392,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen>
   bool _themeMusicStarted = false;
   bool _seerrRedirectDone = false;
   bool _showNavbar = true;
+  DetailScreen? _drawnScreen;
   bool _actionsExpanded = false;
   bool _fullPageOpened = false;
   Timer? _focusedBackdropDebounce;
@@ -787,6 +788,13 @@ class _ItemDetailScreenState extends State<ItemDetailScreen>
 
   @override
   Widget build(BuildContext context) {
+    // Whatever replaces the content starts at its top, so a navbar the old
+    // content hid comes back with it.
+    final drawn = _viewModel.state == ItemDetailState.ready ? _screen : null;
+    if (drawn != _drawnScreen) {
+      _drawnScreen = drawn;
+      _showNavbar = true;
+    }
     final type = _viewModel.item?.type;
     final useTargetNode = type != null && type != 'Photo';
     final node = useTargetNode ? _ensureInitialFocusNode() : null;
@@ -1049,6 +1057,7 @@ Widget buildDetailContent(DetailScreen screen, DetailContentArgs a) =>
         onSelectedMediaSourceChanged: a.onSelectedMediaSourceChanged,
         onBackdropItemFocused: a.onBackdropItemFocused,
         autoPlay: a.autoPlay,
+        onToggleNavbar: a.onToggleNavbar,
       ),
       DetailScreen.modern => ModernDetailContent(
         viewModel: a.viewModel,
@@ -1093,6 +1102,7 @@ Widget buildDetailContent(DetailScreen screen, DetailContentArgs a) =>
         onPlayFromChapter: a.onPlayFromChapter,
         actionsExpanded: a.actionsExpanded,
         onActionsExpandedChanged: a.onActionsExpandedChanged,
+        onToggleNavbar: a.onToggleNavbar,
       ),
       DetailScreen.minimalist => MinimalistDetailContent(
         viewModel: a.viewModel,
@@ -1165,6 +1175,7 @@ Widget buildDetailContent(DetailScreen screen, DetailContentArgs a) =>
         actionsExpanded: a.actionsExpanded,
         onActionsExpandedChanged: a.onActionsExpandedChanged,
         onPlayFromChapter: a.onPlayFromChapter,
+        onToggleNavbar: a.onToggleNavbar,
       ),
       DetailScreen.none => const SizedBox.shrink(),
     };

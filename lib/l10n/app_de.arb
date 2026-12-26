@@ -2667,7 +2667,7 @@
     "@seriesThumbnails": {
         "description": "Setting for series thumbnails"
     },
-    "seriesThumbnailsDescription": "Nur Episoden: Serienbilder verwenden, die zum Bildtyp jeder Zeile passen.",
+    "seriesThumbnailsDescription": "Bei Serien das Hauptbild der Serie anstelle des Episoden-Vorschaubilds verwenden.",
     "@seriesThumbnailsDescription": {
         "description": "Description for series thumbnails setting"
     },
@@ -3614,7 +3614,7 @@
     "@mergeContinueWatchingAndNextUp": {
         "description": "Setting for merging continue watching and next up"
     },
-    "combineBothRows": "Beide Zeilen in einen Startseitenbereich zusammenführen.",
+    "combineBothRows": "Beide Zeilen in einen Startseitenbereich zusammenführen",
     "@combineBothRows": {
         "description": "Description for merge continue watching and next up"
     },

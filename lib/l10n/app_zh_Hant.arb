@@ -9646,5 +9646,14 @@
     "timesUpMessage": "此帳戶目前無法使用",
     "@timesUpMessage": {
         "description": "Explanation on the Time's up screen"
+    },
+    "timesUpMessageNamed": "{name}的帳戶目前無法使用",
+    "@timesUpMessageNamed": {
+        "description": "Explanation on the Time's up screen, naming the user whose access schedule doesn't allow the current time",
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
     }
 }

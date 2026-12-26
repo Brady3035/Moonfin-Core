@@ -5525,12 +5525,9 @@ class DetailActionButtonsState extends State<DetailActionButtons> {
         );
         return;
       }
-      // The episode Play would start, with the tracks it would pick (the
-      // series has no version picker, so the server picks the version).
       // Next Up comes without its streams, so they're loaded first, as Play
-      // does; without them the tracks stay unknown rather than "off". The
-      // file's own default audio isn't sent as a pick, which would make a
-      // receiver that has no track selection of its own transcode.
+      // does. Without them the tracks are unknown, which isn't the same as
+      // subtitles off.
       final episode = await _ensureHydrated(nextUp);
       if (!context.mounted) return;
       await showRemotePlayToSessionDialog(
@@ -5538,9 +5535,7 @@ class DetailActionButtonsState extends State<DetailActionButtons> {
         episode.mediaSources.isEmpty
             ? PlaybackSelection.serverDefaults(
                 item: episode,
-                startPositionTicks: episode.playbackPosition == null
-                    ? null
-                    : episode.playbackPosition!.inMicroseconds * 10,
+                startPositionTicks: episode.playbackPositionTicks,
               )
             : _castSelection(
                 episode,
@@ -5566,6 +5561,8 @@ class DetailActionButtonsState extends State<DetailActionButtons> {
   }
 
   /// [item] from its resume point, with the tracks Play would pick.
+  /// [omitDefaultAudio] leaves out the audio the file plays anyway, since
+  /// sending it as a pick makes some receivers transcode.
   PlaybackSelection _castSelection(
     AggregatedItem item, {
     required String? mediaSourceId,
@@ -5580,18 +5577,13 @@ class DetailActionButtonsState extends State<DetailActionButtons> {
         .where((s) => s['Type'] == 'Subtitle')
         .toList();
     var audioStreamIndex = _effectiveAudioStreamIndex(audioStreams);
-    if (omitDefaultAudio && audioStreams.isNotEmpty) {
-      final fileDefault = (audioStreams.firstWhere(
-        (s) => s['IsDefault'] == true,
-        orElse: () => audioStreams.first,
-      ))['Index'];
-      if (audioStreamIndex == fileDefault) audioStreamIndex = null;
+    if (omitDefaultAudio &&
+        audioStreamIndex == fileDefaultAudioIndex(audioStreams)) {
+      audioStreamIndex = null;
     }
     return PlaybackSelection(
       item: item,
-      startPositionTicks: item.playbackPosition == null
-          ? null
-          : item.playbackPosition!.inMicroseconds * 10,
+      startPositionTicks: item.playbackPositionTicks,
       mediaSourceId: mediaSourceId,
       pinMediaSource: pinMediaSource,
       audioStreamIndex: audioStreamIndex,

@@ -5,8 +5,8 @@ import '../../models/aggregated_item.dart';
 import '../media_server_client_factory.dart';
 import 'cast_provider.dart';
 import 'cast_target.dart';
-import 'playback_selection.dart';
 import 'cast_transport_controls.dart';
+import 'playback_selection.dart';
 
 class RemoteSessionCastProvider
     implements

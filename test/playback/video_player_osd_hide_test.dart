@@ -130,7 +130,6 @@ class _Cast extends Fake implements CastService {
     remotePositionNotifier.value = selection.startPositionTicks ?? 0;
   }
 
-  /// What each cast was asked to play.
   final selections = <PlaybackSelection>[];
 
   @override
@@ -1887,8 +1886,6 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  // Bug #234: a cast from the player let Silo pick another version than the
-  // one playing.
   testWidgets('a cast from the player plays the version on screen', (
     tester,
   ) async {
@@ -1922,7 +1919,6 @@ void main() {
     final selection = cast.selections.single;
     expect(selection.item.id, 'movie');
     expect(selection.mediaSourceId, 'version-4k');
-    // Not picked by the viewer: Silo may still fall back from it.
     expect(selection.pinMediaSource, isFalse);
     expect(selection.subtitleStreamIndex, 3);
     expect(selection.startPositionTicks, 20 * 10000000);

@@ -12,26 +12,22 @@ PlaybackSelection _pick({int? audio, int? subtitle}) => PlaybackSelection(
 );
 
 void main() {
-  group('PlaybackSelection track picks', () {
+  group('PlaybackSelection', () {
     test('subtitles off is not a track pick', () {
-      expect(_pick(subtitle: -1).hasSubtitlePick, isFalse);
-      expect(_pick(subtitle: -2).hasSubtitlePick, isFalse);
-      expect(_pick().hasSubtitlePick, isFalse);
-      // Every receiver: subtitles off alone keeps direct play (AirPlay
-      // transcoded for it before).
       expect(_pick(subtitle: -1).hasTrackPick, isFalse);
+      expect(_pick(subtitle: -2).hasTrackPick, isFalse);
+      expect(_pick().hasTrackPick, isFalse);
     });
 
     test('a chosen track is', () {
-      expect(_pick(subtitle: 0).hasSubtitlePick, isTrue);
+      expect(_pick(subtitle: 0).hasTrackPick, isTrue);
       expect(_pick(subtitle: 5).hasTrackPick, isTrue);
       expect(_pick(audio: 1).hasTrackPick, isTrue);
     });
 
     test('server defaults pick nothing', () {
-      const item = AggregatedItem(id: 'track', serverId: 'server', rawData: {});
       const selection = PlaybackSelection.serverDefaults(
-        item: item,
+        item: AggregatedItem(id: 'track', serverId: 'server', rawData: {}),
         startPositionTicks: 10000000,
       );
       expect(selection.hasTrackPick, isFalse);

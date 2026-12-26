@@ -16,6 +16,7 @@ import '../../../data/services/audiobook_bookmarks_service.dart';
 import '../../../data/services/audiobook_notes_service.dart';
 import '../../../data/services/audiobook_resume_service.dart';
 import '../../../data/services/cast/cast_service.dart';
+import '../../../data/services/cast/playback_selection.dart';
 import '../../../data/services/media_server_client_factory.dart';
 import '../../../data/services/storage_path_service.dart';
 import '../../../l10n/app_localizations.dart';
@@ -32,7 +33,6 @@ import '../../widgets/audiobook/audiobook_sheets.dart';
 import '../../widgets/audiobook/audiobook_time.dart';
 import '../../widgets/audiobook/audiobook_transport_row.dart';
 import '../../widgets/audiobook/chapter.dart';
-import '../../../data/services/cast/playback_selection.dart';
 import '../../widgets/remote_play_to_session_dialog.dart';
 
 enum _AudiobookFocusArea {

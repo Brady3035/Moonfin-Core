@@ -240,8 +240,7 @@ bool _isPickedVersion(ItemDetailViewModel viewModel, String? mediaSourceId) =>
     mediaSourceId != null && mediaSourceId == viewModel.pickedMediaSourceId;
 
 /// Plays [item] from a chapter's [startPosition] with the same Dolby Vision
-/// checks, version pinning and track picks as Play. A second tap while one
-/// launches is dropped by [launchPlayerWhilePreparing].
+/// checks, version pinning and track picks as Play.
 Future<void> playDetailFromChapter(
   BuildContext context,
   ItemDetailViewModel viewModel,

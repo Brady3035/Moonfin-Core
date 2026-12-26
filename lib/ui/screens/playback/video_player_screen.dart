@@ -60,6 +60,7 @@ import '../../../data/services/cast/cast_target.dart';
 import '../../../data/services/cast/native_airplay_channel.dart';
 import '../../../data/services/cast/native_cast_channel.dart';
 import '../../../data/services/cast/native_dlna_channel.dart';
+import '../../../data/services/cast/playback_selection.dart';
 import '../../../data/services/media_segment_service.dart';
 import '../../../data/services/media_server_client_factory.dart';
 import '../../../data/services/theme_music_service.dart';
@@ -86,7 +87,6 @@ import '../../../util/server_url.dart';
 import '../../navigation/destinations.dart';
 import '../../widgets/adaptive/sf_symbol.dart';
 import '../../screensaver/screensaver_controller.dart';
-import '../../../data/services/cast/playback_selection.dart';
 import '../../widgets/remote_play_to_session_dialog.dart';
 import '../../widgets/track_selector_dialog.dart';
 import '../../widgets/playback/player_loading_overlay.dart';
@@ -1367,12 +1367,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
         }
         unawaited(_pushMedia3UiMetadata());
       case 'playing' || 'paused' || 'buffering' || 'idle':
-        // On the item's timeline: a stream the server started at the resume
-        // point counts from there.
-        final positionTicks = _castService.itemPositionTicks(
-          event['positionTicks'] as int?,
-          castKind,
-        );
+        final positionTicks = (event['positionTicks'] as int?) ?? 0;
         _castService.remoteStateNotifier.value = state;
         _castService.remotePositionNotifier.value = positionTicks;
         if (mounted) {
@@ -8674,31 +8669,9 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
       return;
     }
 
-    final positionTicks = _state.position.inMicroseconds * 10;
-    final startIndex = _queue.currentIndex < 0 ? 0 : _queue.currentIndex;
-    final queueItems = _queue.items
-        .skip(startIndex)
-        .whereType<AggregatedItem>()
-        .toList(growable: false);
-
-    // The receiver plays the version on screen. Silo keeps any version but
-    // its default as asked; only one the viewer picked is pinned, so Silo can
-    // still fall back from a default the receiver can't play.
-    final mediaSourceId =
-        _manager.currentResolution?.mediaSourceId ??
-        _manager.pendingMediaSourceId;
     await showRemotePlayToSessionDialog(
       context,
-      PlaybackSelection(
-        item: item,
-        queueItems: queueItems.length > 1 ? queueItems : null,
-        startPositionTicks: positionTicks,
-        mediaSourceId: mediaSourceId,
-        pinMediaSource:
-            mediaSourceId != null && _manager.pendingMediaSourcePinned,
-        audioStreamIndex: _manager.audioStreamIndex,
-        subtitleStreamIndex: _manager.subtitleStreamIndex,
-      ),
+      PlaybackSelection.playing(_manager, item),
     );
     await pauseLocalPlaybackForCastHandoff();
     _takeCastTransport(item);

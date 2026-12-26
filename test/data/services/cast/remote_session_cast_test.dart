@@ -4,14 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:moonfin/data/models/aggregated_item.dart';
 import 'package:moonfin/data/services/cast/cast_provider.dart';
 import 'package:moonfin/data/services/cast/cast_service.dart';
-import 'package:moonfin/data/services/cast/cast_session_reporter.dart';
 import 'package:moonfin/data/services/cast/cast_target.dart';
 import 'package:moonfin/data/services/cast/cast_transport_controls.dart';
 import 'package:moonfin/data/services/cast/playback_selection.dart';
 import 'package:moonfin/data/services/cast/remote_session_cast_provider.dart';
 import 'package:moonfin/data/services/media_server_client_factory.dart';
-import 'package:playback_core/playback_core.dart'
-    show PlayerService, StreamPlayMethod, StreamResolutionResult, TransportAction;
+import 'package:playback_core/playback_core.dart' show TransportAction;
 import 'package:server_core/server_core.dart';
 
 class _FakeSessionApi extends Fake implements SessionApi {
@@ -126,39 +124,6 @@ class _FakeRemoteProvider
   ) async => onFetchSnapshot != null ? onFetchSnapshot!() : snapshot;
 }
 
-class _QuietPlayerService extends Fake implements PlayerService {}
-
-/// A Silo cast whose server started the stream at the resume point.
-class _ServerStartedProvider extends _FakeRemoteProvider
-    implements CastServerPlaybackSource {
-  CastServerPlayback? _playback;
-
-  @override
-  Future<void> playToTarget(
-    CastTarget target,
-    PlaybackSelection selection,
-  ) async {
-    await super.playToTarget(target, selection);
-    _playback = CastServerPlayback(
-      service: _QuietPlayerService(),
-      item: selection.item,
-      resolution: StreamResolutionResult(
-        streamUrl: 'https://silo.example/stream',
-        mediaSourceId: 'source',
-        playMethod: StreamPlayMethod.directStream,
-        timelineOffset: selection.startPosition,
-      ),
-    );
-  }
-
-  @override
-  CastServerPlayback? takeServerPlayback() {
-    final playback = _playback;
-    _playback = null;
-    return playback;
-  }
-}
-
 class _NoSkipProvider implements CastProvider, CastTransportControls {
   @override
   Set<CastTargetKind> get supportedKinds => {CastTargetKind.googleCast};
@@ -192,31 +157,6 @@ class _NoSkipProvider implements CastProvider, CastTransportControls {
 
   @override
   Future<void> setVolume(CastTargetKind kind, {required double volume}) async {}
-}
-
-class _HeldSeekProvider extends _FakeRemoteProvider {
-  final seeks = <Completer<void>>[];
-
-  @override
-  Future<void> seek(CastTargetKind kind, {required int positionTicks}) {
-    seeks.add(Completer<void>());
-    return seeks.last.future;
-  }
-}
-
-class _GatedSeekProvider extends _FakeRemoteProvider {
-  final firstSeek = Completer<void>();
-  bool failLater = false;
-  int _seeks = 0;
-
-  @override
-  Future<void> seek(CastTargetKind kind, {required int positionTicks}) async {
-    if (++_seeks == 1) {
-      await firstSeek.future;
-    } else if (failLater) {
-      throw Exception('seek refused');
-    }
-  }
 }
 
 PlaybackSelection _selection(AggregatedItem item) =>
@@ -305,39 +245,6 @@ void main() {
     expect(service.remotePositionNotifier.value, 500000000);
   });
 
-  // Bug #373: a Silo stream started at the resume point counts from there.
-  test('a stream the server started at the resume point reads and seeks on '
-      'the item\'s timeline', () async {
-    const minute = 60 * 10000000;
-    final provider = _ServerStartedProvider();
-    final service = CastService([provider]);
-    addTearDown(service.dispose);
-    provider.snapshot = RemotePlaybackSnapshot(
-      state: 'playing',
-      positionTicks: minute,
-    );
-
-    await service.playToTarget(
-      target,
-      PlaybackSelection(
-        item: video,
-        startPositionTicks: 30 * minute,
-        mediaSourceId: null,
-        pinMediaSource: false,
-        audioStreamIndex: null,
-        subtitleStreamIndex: null,
-      ),
-    );
-    await Future<void>.delayed(Duration.zero);
-    expect(service.remotePositionNotifier.value, 31 * minute);
-
-    // The provider gets the item's timeline and maps it onto its stream.
-    await service.seek(CastTargetKind.jellyfinSession, positionTicks: 10 * minute);
-    expect(provider.commands.last, 'seek:${10 * minute}');
-    expect(service.remotePositionNotifier.value, 10 * minute);
-
-  });
-
   test('nextTrack and previousTrack forward to CastTrackSkipControls and no-op otherwise',
       () async {
     final remote = _FakeRemoteProvider()
@@ -379,84 +286,6 @@ void main() {
 
     await service.seek(CastTargetKind.jellyfinSession, positionTicks: 420000000);
     expect(service.remotePositionNotifier.value, 420000000);
-  });
-
-  test('an older seek that finishes later leaves the seek bar on the newest',
-      () async {
-    final provider = _GatedSeekProvider();
-    final service = CastService([provider]);
-    addTearDown(service.dispose);
-    await service.playToTarget(target, _selection(track1));
-
-    final first = service.seek(
-      CastTargetKind.jellyfinSession,
-      positionTicks: 100,
-    );
-    // Queued by the provider, so it returns at once.
-    await service.seek(CastTargetKind.jellyfinSession, positionTicks: 50);
-    provider.firstSeek.complete();
-    await first;
-    expect(service.remotePositionNotifier.value, 50);
-  });
-
-  test('a failed seek leaves the older one under way its own target', () async {
-    final provider = _GatedSeekProvider()..failLater = true;
-    final service = CastService([provider]);
-    addTearDown(service.dispose);
-    await service.playToTarget(target, _selection(track1));
-
-    final first = service.seek(
-      CastTargetKind.jellyfinSession,
-      positionTicks: 100,
-    );
-    await expectLater(
-      service.seek(CastTargetKind.jellyfinSession, positionTicks: 50),
-      throwsException,
-    );
-    provider.firstSeek.complete();
-    await first;
-    expect(service.remotePositionNotifier.value, 100);
-  });
-
-  group('overlapping seeks', () {
-    late _HeldSeekProvider provider;
-    late CastService service;
-
-    setUp(() async {
-      provider = _HeldSeekProvider();
-      service = CastService([provider]);
-      addTearDown(service.dispose);
-      await service.playToTarget(target, _selection(track1));
-    });
-
-    Future<void> seek(int ticks) =>
-        service.seek(CastTargetKind.jellyfinSession, positionTicks: ticks);
-
-    test('two failed ones leave the older one its own target', () async {
-      final first = seek(100);
-      final second = expectLater(seek(50), throwsException);
-      final third = expectLater(seek(30), throwsException);
-      provider.seeks[1].completeError(Exception('refused'));
-      await second;
-      provider.seeks[2].completeError(Exception('refused'));
-      await third;
-      provider.seeks[0].complete();
-      await first;
-      expect(service.remotePositionNotifier.value, 100);
-    });
-
-    test('a failed one does not undo a newer one to the same place', () async {
-      final first = seek(100);
-      final second = expectLater(seek(50), throwsException);
-      final third = seek(50);
-      provider.seeks[2].complete();
-      await third;
-      provider.seeks[1].completeError(Exception('refused'));
-      await second;
-      provider.seeks[0].complete();
-      await first;
-      expect(service.remotePositionNotifier.value, 50);
-    });
   });
 
   test('a player transport action reaches the receiver, but stop stays local',

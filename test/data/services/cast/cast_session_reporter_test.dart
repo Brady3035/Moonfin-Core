@@ -205,22 +205,22 @@ void main() {
     expect(service.calls.last, 'stop ${_film.id} 1800');
   });
 
-  // Bug #81: a resumed cast stopped before the receiver played reported
-  // the stream's start, and Silo saved that over the resume point.
-  test('a resumed cast stopped before it plays keeps the resume point',
-      () async {
-    const fromStart = StreamResolutionResult(
+  /// A cast from 42 minutes in, in a stream that starts at 0.
+  Future<void> beginResumed() => reporter.begin(
+    service: service,
+    item: _film,
+    resolution: const StreamResolutionResult(
       streamUrl: 'https://silo.example/api/v2/stream/s?token=t',
       mediaSourceId: '4598',
       playSessionId: 's',
       playMethod: StreamPlayMethod.directPlay,
-    );
-    await reporter.begin(
-      service: service,
-      item: _film,
-      resolution: fromStart,
-      startPosition: const Duration(minutes: 42),
-    );
+    ),
+    startPosition: const Duration(minutes: 42),
+  );
+
+  test('a resumed cast stopped before it plays keeps the resume point',
+      () async {
+    await beginResumed();
     // Loading, then buffering at 0 while it seeks to the start.
     await reporter.tick();
     receiver = (
@@ -240,18 +240,7 @@ void main() {
 
   test('once the receiver plays, its position stands, before the start too',
       () async {
-    const fromStart = StreamResolutionResult(
-      streamUrl: 'https://silo.example/api/v2/stream/s?token=t',
-      mediaSourceId: '4598',
-      playSessionId: 's',
-      playMethod: StreamPlayMethod.directPlay,
-    );
-    await reporter.begin(
-      service: service,
-      item: _film,
-      resolution: fromStart,
-      startPosition: const Duration(minutes: 42),
-    );
+    await beginResumed();
     receiver = (
       active: true,
       itemId: _film.id,
@@ -276,18 +265,7 @@ void main() {
 
   test('a seek while paused stands, though the receiver was never seen '
       'playing', () async {
-    const fromStart = StreamResolutionResult(
-      streamUrl: 'https://silo.example/api/v2/stream/s?token=t',
-      mediaSourceId: '4598',
-      playSessionId: 's',
-      playMethod: StreamPlayMethod.directPlay,
-    );
-    await reporter.begin(
-      service: service,
-      item: _film,
-      resolution: fromStart,
-      startPosition: const Duration(minutes: 42),
-    );
+    await beginResumed();
     reporter.seeked();
     receiver = (
       active: true,
@@ -317,16 +295,10 @@ void main() {
   test('a seek while the last cast\'s Stop is sent stands', () async {
     await begin();
     service.stopGate = Completer<void>();
-    final next = reporter.begin(
-      service: service,
-      item: _film,
-      resolution: _resolution,
-      startPosition: const Duration(minutes: 42),
-    );
+    final next = beginResumed();
     reporter.seeked();
     service.stopGate!.complete();
     await next;
-    // Paused at the stream's start, before the 42 minutes it was cast at.
     receiver = (
       active: true,
       itemId: _film.id,
@@ -335,7 +307,7 @@ void main() {
     );
     await reporter.tick();
     await reporter.end();
-    expect(service.calls.last, 'stop ${_film.id} 593');
+    expect(service.calls.last, 'stop ${_film.id} 0');
   });
 
   test('stops when the cast ends, at the last position', () async {
@@ -417,9 +389,8 @@ void main() {
       item: episode,
       resolution: _resolution,
     );
-    await newer;
     service.stopGate!.complete();
-    await older;
+    await Future.wait([older, newer]);
     receiver = (
       active: true,
       itemId: episode.id,
@@ -427,17 +398,21 @@ void main() {
       positionTicks: 0,
     );
     await reporter.tick();
-    expect(service.calls.last, startsWith('progress ${episode.id}'));
+    expect(service.calls, [
+      'stop ${_film.id} 593',
+      'stop ${_film.id} 593',
+      'progress ${episode.id} 593',
+    ]);
   });
 
-  test('a cast stopped while its reporter begins isn\'t reported', () async {
+  test('a cast stopped while its reporter begins ends its session', () async {
     await begin();
     service.stopGate = Completer<void>();
-    final next = begin();
+    final next = beginResumed();
     final stop = reporter.end();
     service.stopGate!.complete();
-    await next;
-    await stop;
+    await Future.wait([next, stop]);
     expect(reporter.reporting, isFalse);
+    expect(service.calls, ['stop ${_film.id} 593', 'stop ${_film.id} 2520']);
   });
 }

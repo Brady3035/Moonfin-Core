@@ -2043,28 +2043,10 @@ class _AppleTvPlayerHostScreenState extends State<AppleTvPlayerHostScreen>
     final texture = await backend.suspendPlayer();
     if (!mounted) return;
     setState(() => _castTexture = texture);
-    final queue = manager.queueService;
-    final queueItems = queue.items
-        .skip(math.max(0, queue.currentIndex))
-        .whereType<AggregatedItem>()
-        .toList(growable: false);
     try {
-      // As in VideoPlayerScreen: only a version the viewer picked is pinned.
-      final mediaSourceId =
-          manager.currentResolution?.mediaSourceId ??
-          manager.pendingMediaSourceId;
       await showRemotePlayToSessionDialog(
         context,
-        PlaybackSelection(
-          item: item,
-          queueItems: queueItems.length > 1 ? queueItems : null,
-          startPositionTicks: manager.state.position.inMicroseconds * 10,
-          mediaSourceId: mediaSourceId,
-          pinMediaSource:
-              mediaSourceId != null && manager.pendingMediaSourcePinned,
-          audioStreamIndex: manager.audioStreamIndex,
-          subtitleStreamIndex: manager.subtitleStreamIndex,
-        ),
+        PlaybackSelection.playing(manager, item),
       );
       await pauseLocalPlaybackForCastHandoff();
     } finally {

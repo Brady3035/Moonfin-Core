@@ -1,11 +1,14 @@
+import 'dart:math' as math;
+
+import 'package:playback_core/playback_core.dart';
+
 import '../../models/aggregated_item.dart';
 
 /// What a cast plays: the item and every pick the viewer made for it.
 ///
 /// Each field is required, so a caller states the version, tracks and start
-/// it hands over instead of leaving one out unnoticed. A caller with no
-/// versions or tracks to offer (audio, audiobooks) says so with
-/// [PlaybackSelection.serverDefaults].
+/// it hands over instead of leaving one out unnoticed. A caller with no picks
+/// to offer says so with [PlaybackSelection.serverDefaults].
 class PlaybackSelection {
   const PlaybackSelection({
     required this.item,
@@ -22,19 +25,40 @@ class PlaybackSelection {
   const PlaybackSelection.serverDefaults({
     required this.item,
     required this.startPositionTicks,
-    this.queueItems,
-  }) : mediaSourceId = null,
+  }) : queueItems = null,
+       mediaSourceId = null,
        pinMediaSource = false,
        audioStreamIndex = null,
        subtitleStreamIndex = null;
 
+  /// The [item] on [manager]'s screen as it plays there, with the rest of the
+  /// queue. A version the viewer didn't pick isn't pinned, so the server can
+  /// still fall back from one the receiver can't play.
+  factory PlaybackSelection.playing(
+    PlaybackManager manager,
+    AggregatedItem item,
+  ) {
+    final queue = manager.queueService;
+    final queueItems = queue.items
+        .skip(math.max(0, queue.currentIndex))
+        .whereType<AggregatedItem>()
+        .toList(growable: false);
+    return PlaybackSelection(
+      item: item,
+      queueItems: queueItems.length > 1 ? queueItems : null,
+      startPositionTicks: manager.state.position.inMicroseconds * 10,
+      mediaSourceId:
+          manager.currentResolution?.mediaSourceId ??
+          manager.pendingMediaSourceId,
+      pinMediaSource: manager.pendingMediaSourcePinned,
+      audioStreamIndex: manager.audioStreamIndex,
+      subtitleStreamIndex: manager.subtitleStreamIndex,
+    );
+  }
+
   final AggregatedItem item;
   final List<AggregatedItem>? queueItems;
-
-  /// Where on the item's own timeline playback starts; null or 0 is the
-  /// start.
   final int? startPositionTicks;
-
   final String? mediaSourceId;
 
   /// The viewer picked [mediaSourceId], so a server that may swap versions
@@ -46,15 +70,12 @@ class PlaybackSelection {
   /// -1 is subtitles off.
   final int? subtitleStreamIndex;
 
-  /// Subtitles off arrives as -1, which is the absence of a pick rather than
-  /// a pick. The -1 itself still goes to the server, where it keeps a
-  /// transcode from burning in the subtitle the server would default to.
-  bool get hasSubtitlePick =>
-      subtitleStreamIndex != null && subtitleStreamIndex! >= 0;
-
   /// Whether a receiver with no track selection of its own needs the server
-  /// to apply the picks (a transcode).
-  bool get hasTrackPick => audioStreamIndex != null || hasSubtitlePick;
+  /// to apply the picks, which takes a transcode. Subtitles off needs none,
+  /// but its -1 still goes to the server, where it keeps a transcode from
+  /// burning in the default subtitle.
+  bool get hasTrackPick =>
+      audioStreamIndex != null || (subtitleStreamIndex ?? -1) >= 0;
 
   Duration get startPosition =>
       Duration(microseconds: (startPositionTicks ?? 0) ~/ 10);

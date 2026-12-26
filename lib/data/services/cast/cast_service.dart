@@ -9,11 +9,11 @@ import '../log_service.dart';
 import 'cast_provider.dart';
 import 'cast_session_reporter.dart';
 import 'cast_target.dart';
-import 'playback_selection.dart';
 import 'cast_transport_controls.dart';
 import 'native_airplay_channel.dart';
 import 'native_cast_channel.dart';
 import 'native_dlna_channel.dart';
+import 'playback_selection.dart';
 
 class CastService {
   final List<CastProvider> _providers;
@@ -32,12 +32,6 @@ class CastService {
   int _castSessionId = 0;
   int _nextPollSeq = 0;
   int _appliedPollSeq = 0;
-
-  /// Where on the item the active cast's stream starts, for a stream the
-  /// server started at the resume point (Silo on Google Cast). The receiver
-  /// counts from the stream's start, and this puts its positions back on the
-  /// item. Read each time: a server seek replaces the stream.
-  int Function()? _streamOffset;
 
   /// Reports a cast to its server session where the server needs it (Silo).
   late final CastSessionReporter sessionReporter = CastSessionReporter(
@@ -110,7 +104,6 @@ class CastService {
         if (activeKindNotifier.value == castKind) {
           _castSessionId++;
           _appliedPollSeq = 0;
-          _streamOffset = null;
           activeKindNotifier.value = null;
           activeTargetNotifier.value = null;
           castItemNotifier.value = null;
@@ -120,10 +113,7 @@ class CastService {
         }
       case 'playing' || 'paused' || 'buffering' || 'idle':
         remoteStateNotifier.value = state;
-        remotePositionNotifier.value = itemPositionTicks(
-          event['positionTicks'] as int?,
-          castKind,
-        );
+        remotePositionNotifier.value = (event['positionTicks'] as int?) ?? 0;
       case 'error':
         castDiag(
           'receiver error (${castKind.name}): '
@@ -208,10 +198,7 @@ class CastService {
         }
       }
       remoteStateNotifier.value = snapshot.state;
-      remotePositionNotifier.value = itemPositionTicks(
-        snapshot.positionTicks,
-        kind,
-      );
+      remotePositionNotifier.value = snapshot.positionTicks;
       remoteVolumeNotifier.value = snapshot.volume;
     } catch (_) {}
   }
@@ -302,19 +289,9 @@ class CastService {
     );
     castDiag('playToTarget ${target.kind.name} "${target.title}" $selection');
     await provider.playToTarget(target, selection);
-    final playback = provider is CastServerPlaybackSource
-        ? (provider as CastServerPlaybackSource).takeServerPlayback()
-        : null;
 
     _castSessionId++;
     _appliedPollSeq = 0;
-    _streamOffset = playback == null || playback.positionsOnMediaTimeline
-        ? null
-        : () =>
-              (playback.currentResolution?.call() ?? playback.resolution)
-                  .timelineOffset
-                  .inMicroseconds *
-              10;
     activeTargetNotifier.value = target;
     castItemNotifier.value = item;
     activeKindNotifier.value = target.kind;
@@ -324,6 +301,9 @@ class CastService {
     remoteErrorNotifier.value = null;
     _startRemotePolling(target.kind);
 
+    final playback = provider is CastServerPlaybackSource
+        ? (provider as CastServerPlaybackSource).takeServerPlayback()
+        : null;
     if (playback == null) {
       unawaited(sessionReporter.end());
     } else {
@@ -334,23 +314,12 @@ class CastService {
           resolution: playback.resolution,
           currentResolution: playback.currentResolution,
           replacing: playback.replacing,
-          // The positions it reads have the offset added already.
-          positionsOnMediaTimeline: true,
+          positionsOnMediaTimeline: playback.positionsOnMediaTimeline,
           startPosition: selection.startPosition,
         ),
       );
     }
   }
-
-  /// The offset belongs to the active cast; another kind's late event or
-  /// seek gets none.
-  int _offsetFor(CastTargetKind kind) =>
-      activeKindNotifier.value == kind ? (_streamOffset?.call() ?? 0) : 0;
-
-  /// A receiver's position in its stream ([streamTicks]) on the item's own
-  /// timeline, for whoever reads the receiver's events.
-  int itemPositionTicks(int? streamTicks, CastTargetKind kind) =>
-      streamTicks == null ? 0 : streamTicks + _offsetFor(kind);
 
   Future<void> play(CastTargetKind kind) async {
     final sessionId = _castSessionId;
@@ -372,37 +341,14 @@ class CastService {
     }
   }
 
-  /// Seeks under way or done, oldest first, without the failed ones. The last
-  /// is where playback is headed.
-  final List<({Object id, int ticks})> _seeks = [];
-
-  /// Seeks to [positionTicks] on the item's timeline; a provider whose
-  /// stream starts later maps it onto its stream, or asks the server for one
-  /// that starts there.
   Future<void> seek(CastTargetKind kind, {required int positionTicks}) async {
     final sessionId = _castSessionId;
-    final seek = (id: Object(), ticks: positionTicks);
-    _seeks.add(seek);
-    try {
-      await _controlProviderForKind(
-        kind,
-      ).seek(kind, positionTicks: positionTicks);
-    } catch (_) {
-      // An older seek still under way mustn't publish this one's target.
-      _seeks.remove(seek);
-      rethrow;
-    }
-    final target = _seeks.last.ticks;
-    // Older ones no longer matter. A newer one may have cleared this already.
-    final index = _seeks.indexOf(seek);
-    if (index > 0) _seeks.removeRange(0, index);
+    final provider = _controlProviderForKind(kind);
+    await provider.seek(kind, positionTicks: positionTicks);
     if (sessionId == _castSessionId && activeKindNotifier.value == kind) {
-      // Only a seek the receiver took, on the cast it was meant for.
       sessionReporter.seeked();
       _appliedPollSeq = _nextPollSeq;
-      // Not [positionTicks]: a newer seek the provider queued has returned
-      // already, and this one served it.
-      remotePositionNotifier.value = target;
+      remotePositionNotifier.value = positionTicks;
     }
   }
 
@@ -428,7 +374,6 @@ class CastService {
     if (activeKindNotifier.value == kind) {
       _castSessionId++;
       _appliedPollSeq = 0;
-      _streamOffset = null;
       unawaited(sessionReporter.end());
       _stopRemotePolling();
       activeKindNotifier.value = null;

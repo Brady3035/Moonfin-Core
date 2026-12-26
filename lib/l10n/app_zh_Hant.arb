@@ -10162,5 +10162,9 @@
     "keyboardStyle": "鍵盤樣式",
     "@keyboardStyle": {
         "description": "Label for the setting that picks how the on-screen keyboard looks, or whether the TV's own keyboard is used"
+    },
+    "trailerPreviewHeldBack": "已停用，因為此裝置的效能模式設為「精簡」",
+    "@trailerPreviewHeldBack": {
+        "description": "Shown under the trailer preview switch when the device tier suppresses trailers"
     }
 }

@@ -11,9 +11,9 @@
 ///
 /// **Evidence tier.** A profile is a declaration, not a probe of the
 /// device's decoders, so both tiers are `declared`: Silo then
-/// matches the flat codec lists, and `video_decode[]` only narrows a codec the
-/// profile limits by profile (MPEG-4 Part 2 kept to Simple Profile). A backend that enumerates its decoders
-/// (Media3's `MediaCodecList`) could claim `exact`.
+/// matches the flat codec lists, and `video_decode[]` only narrows MPEG-4
+/// Part 2 to the profiles it's limited to. A backend that enumerates its
+/// decoders (Media3's `MediaCodecList`) could claim `exact`.
 library;
 
 import 'dart:math';
@@ -335,6 +335,7 @@ SiloClientCapabilities siloCapabilitiesFromDeviceProfile(
       hdr['hdr10_plus'] == true ||
       (hdr['dolby_vision_profiles'] as List).isNotEmpty;
   final maxResolution = _maxResolution(codecProfiles);
+  final mpeg4Profiles = _mpeg4Profiles(codecProfiles);
   final ceilings = _channelCeilings(codecProfiles);
   // A server without per-codec ceilings, or a map past Silo's 32 entries,
   // gets the lowest limit for every codec.
@@ -404,12 +405,12 @@ SiloClientCapabilities siloCapabilitiesFromDeviceProfile(
       'max_resolution': ?maxResolution,
       'hdr': anyHdr,
       'hdr_details': hdr,
-      if (videoCodecs.contains('mpeg4') && _mpeg4SimpleProfileOnly(codecProfiles))
+      if (mpeg4Profiles.isNotEmpty)
         'video_decode': [
           {
             'codec': 'mpeg4',
-            'profiles': ['Simple Profile'],
-            // Required by the schema; the `declared` tier doesn't read it.
+            'profiles': mpeg4Profiles,
+            // The schema requires it, but the `declared` tier doesn't read it.
             'hardware': false,
           },
         ],
@@ -567,28 +568,17 @@ bool _allowsDolbyVision8Hdr10Base(List<Map<String, dynamic>> codecProfiles) {
       !ruledOut.contains(_rangeKey('DOVI_WITH_HDR10_PLUS'));
 }
 
-/// Whether the codec profiles keep MPEG-4 Part 2 to Simple Profile (a
-/// `VideoProfile` that must not equal `Advanced Simple Profile`, for a decoder
-/// that shows no ASP B-frames). Silo only takes the profiles a decoder plays,
-/// so this becomes a `video_decode` entry listing Simple Profile, which on the
-/// `declared` tier narrows mpeg4 alone and leaves the other codecs as listed.
-bool _mpeg4SimpleProfileOnly(List<Map<String, dynamic>> codecProfiles) {
-  for (final p in codecProfiles) {
-    if (p['Type'] != 'Video' ||
-        !_csv(p['Codec']).contains('mpeg4') ||
-        _profiles(p['ApplyConditions']).isNotEmpty) {
-      continue;
-    }
-    for (final c in _profiles(p['Conditions'])) {
-      if (c['Property'] == 'VideoProfile' &&
-          c['Condition'] == 'NotEquals' &&
-          '${c['Value']}'.trim().toLowerCase() == 'advanced simple profile') {
-        return true;
-      }
-    }
-  }
-  return false;
-}
+/// The only MPEG-4 Part 2 profiles the codec profiles allow, or none when they
+/// don't limit it.
+List<String> _mpeg4Profiles(List<Map<String, dynamic>> codecProfiles) => [
+  for (final p in codecProfiles)
+    if (p['Type'] == 'Video' &&
+        _csv(p['Codec']).contains('mpeg4') &&
+        _profiles(p['ApplyConditions']).isEmpty)
+      for (final c in _profiles(p['Conditions']))
+        if (c['Property'] == 'VideoProfile' && c['Condition'] == 'EqualsAny')
+          ...'${c['Value']}'.split('|'),
+];
 
 Set<String> _unsupportedRanges(
   List<Map<String, dynamic>> codecProfiles,

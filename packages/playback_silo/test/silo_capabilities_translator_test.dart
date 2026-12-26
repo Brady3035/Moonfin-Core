@@ -242,60 +242,59 @@ void main() {
     test('fits Silo\'s start-request schema', () => _expectFitsContract(caps));
   });
 
-  group('an MPEG-4 decoder kept to Simple Profile', () {
-    Map<String, dynamic> profile() {
-      final p = _narrowProfile();
-      final video = (p['DirectPlayProfiles'] as List).first as Map;
-      video['VideoCodec'] = 'h264,hevc,mpeg4';
-      (p['CodecProfiles'] as List).add({
+  test('an MPEG-4 profile limit narrows mpeg4 alone', () {
+    SiloClientCapabilities caps(Map<String, Object> codecProfile) {
+      final profile = _narrowProfile();
+      (profile['DirectPlayProfiles'] as List).first['VideoCodec'] =
+          'h264,mpeg4';
+      (profile['CodecProfiles'] as List).add({
         'Type': 'Video',
         'Codec': 'mpeg4',
-        'Conditions': [
-          {'Condition': 'NotEquals', 'Property': 'VideoProfile', 'Value': 'none'},
-          {
-            'Condition': 'NotEquals',
-            'Property': 'VideoProfile',
-            'Value': 'Advanced Simple Profile',
-          },
-        ],
+        ...codecProfile,
       });
-      return p;
+      return siloCapabilitiesFromDeviceProfile(profile);
     }
 
-    final caps = siloCapabilitiesFromDeviceProfile(profile());
+    const none = {
+      'Condition': 'NotEquals',
+      'Property': 'VideoProfile',
+      'Value': 'none',
+    };
+    const simpleOnly = {
+      'Condition': 'EqualsAny',
+      'Property': 'VideoProfile',
+      'Value': 'Simple Profile|simple',
+    };
 
-    test('lists mpeg4 and narrows it to Simple Profile only', () {
-      expect(caps.clientCapabilities['codecs_video'], contains('mpeg4'));
-      expect(caps.clientCapabilities['video_evidence'], 'declared');
-      expect(caps.clientCapabilities['video_decode'], [
-        {
-          'codec': 'mpeg4',
-          'profiles': ['Simple Profile'],
-          'hardware': false,
-        },
-      ]);
+    final limited = caps({
+      'Conditions': [none, simpleOnly],
     });
+    expect(limited.clientCapabilities['codecs_video'], ['h264', 'mpeg4']);
+    expect(limited.clientCapabilities['video_decode'], [
+      {
+        'codec': 'mpeg4',
+        'profiles': ['Simple Profile', 'simple'],
+        'hardware': false,
+      },
+    ]);
+    _expectFitsContract(limited);
 
-    test('a decoder without the limit sends no video_decode', () {
-      final p = profile();
-      final mpeg4 = (p['CodecProfiles'] as List).last as Map;
-      (mpeg4['Conditions'] as List).removeLast();
-      final c = siloCapabilitiesFromDeviceProfile(p).clientCapabilities;
-      expect(c['codecs_video'], contains('mpeg4'));
-      expect(c.containsKey('video_decode'), isFalse);
-    });
-
-    test('a limit for some streams only is left to the flat lists', () {
-      final p = profile();
-      final mpeg4 = (p['CodecProfiles'] as List).last as Map;
-      mpeg4['ApplyConditions'] = [
-        {'Condition': 'GreaterThan', 'Property': 'Width', 'Value': '1920'},
-      ];
-      final c = siloCapabilitiesFromDeviceProfile(p).clientCapabilities;
-      expect(c.containsKey('video_decode'), isFalse);
-    });
-
-    test('fits Silo\'s start-request schema', () => _expectFitsContract(caps));
+    for (final unlimited in [
+      {
+        'Conditions': [none],
+      },
+      {
+        'Conditions': [simpleOnly],
+        'ApplyConditions': [
+          {'Condition': 'GreaterThan', 'Property': 'Width', 'Value': '1920'},
+        ],
+      },
+    ]) {
+      expect(
+        caps(unlimited).clientCapabilities,
+        isNot(contains('video_decode')),
+      );
+    }
   });
 
   group('channel ceilings on a server with per-codec ceilings', () {

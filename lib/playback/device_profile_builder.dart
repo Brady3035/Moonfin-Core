@@ -1477,11 +1477,13 @@ class DeviceProfileBuilder {
             property: 'VideoProfile',
             value: 'none',
           ),
+          // An allow list, since Plex and Silo can't rule a profile out. Plex
+          // calls Simple Profile `simple`.
           if (supportsMpeg4 && !supportsMpeg4Asp)
             _condition(
-              condition: 'NotEquals',
+              condition: 'EqualsAny',
               property: 'VideoProfile',
-              value: 'Advanced Simple Profile',
+              value: 'Simple Profile|simple',
             ),
         ],
       ),

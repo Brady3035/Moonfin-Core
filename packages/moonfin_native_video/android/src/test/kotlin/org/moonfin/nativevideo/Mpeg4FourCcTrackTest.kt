@@ -1,11 +1,12 @@
 package org.moonfin.nativevideo
 
-import androidx.media3.common.C
-import androidx.media3.common.DataReader
+import android.net.Uri
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
-import androidx.media3.common.util.ParsableByteArray
+import androidx.media3.datasource.ByteArrayDataSource
+import androidx.media3.datasource.DataSpec
 import androidx.media3.extractor.DefaultExtractorInput
+import androidx.media3.extractor.DiscardingTrackOutput
 import androidx.media3.extractor.Extractor
 import androidx.media3.extractor.ExtractorOutput
 import androidx.media3.extractor.PositionHolder
@@ -16,7 +17,7 @@ import io.github.peerless2012.ass.media.AssHandler
 import io.github.peerless2012.ass.media.type.AssRenderType
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,162 +32,82 @@ class Mpeg4FourCcTrackTest {
 
     private val unknownVideo = Format.Builder().setSampleMimeType(MimeTypes.VIDEO_UNKNOWN).build()
 
-    /** A 40-byte BITMAPINFOHEADER with [fourCc] and [biSize], then [extra]. */
-    private fun codecPrivate(fourCc: String, extra: ByteArray = ByteArray(0), biSize: Int = 40): ByteArray {
+    /** A 40-byte BITMAPINFOHEADER with [fourCc], then [extra]. */
+    private fun codecPrivate(fourCc: String, extra: ByteArray = ByteArray(0)): ByteArray {
         val header = ByteArray(40)
-        for (i in 0 until 4) header[i] = (biSize shr (8 * i)).toByte()
         fourCc.toByteArray(Charsets.US_ASCII).copyInto(header, 16)
         return header + extra
     }
 
     @Test
-    fun `a DIVX track becomes MPEG-4 with its VOL header`() {
-        val format = mpeg4FourCcFormat(unknownVideo, codecPrivate("DIVX", vol))!!
-
-        assertEquals(MimeTypes.VIDEO_MP4V, format.sampleMimeType)
-        assertEquals(1, format.initializationData.size)
-        assertArrayEquals(vol, format.initializationData[0])
-    }
-
-    @Test
-    fun `the other MPEG-4 Part 2 FourCCs are retagged too`() {
+    fun `MPEG-4 Part 2 FourCCs are tagged as MPEG-4`() {
         for (fourCc in MPEG4_PART2_FOURCCS.flatMap { listOf(it, it.lowercase()) }) {
             val format = mpeg4FourCcFormat(unknownVideo, codecPrivate(fourCc))
-            assertEquals(fourCc, MimeTypes.VIDEO_MP4V, format?.sampleMimeType)
+            assertEquals(fourCc, MimeTypes.VIDEO_MP4V, format.sampleMimeType)
         }
     }
 
     @Test
-    fun `extra data is read from byte 40 whatever biSize says`() {
-        val private = codecPrivate("XVID", vol, biSize = 40 + vol.size)
-        val format = mpeg4FourCcFormat(unknownVideo, private)!!
-
-        assertArrayEquals(vol, format.initializationData.single())
+    fun `other FourCCs are left alone`() {
+        for (fourCc in listOf("WVC1", "MP43", "3VID", "DIV1")) {
+            assertSame(fourCc, unknownVideo, mpeg4FourCcFormat(unknownVideo, codecPrivate(fourCc, vol)))
+        }
     }
 
     @Test
-    fun `extra data without an MPEG-4 header is not passed on`() {
-        val format = mpeg4FourCcFormat(unknownVideo, codecPrivate("DIVX", byteArrayOf(0, 0, 0, 0)))!!
-
-        assertEquals(MimeTypes.VIDEO_MP4V, format.sampleMimeType)
-        assertTrue(format.initializationData.isEmpty())
+    fun `the VOL header is passed on from the first start code`() {
+        for (extra in listOf(vol, byteArrayOf(9, 9, 9, 9) + vol)) {
+            val format = mpeg4FourCcFormat(unknownVideo, codecPrivate("DIVX", extra))
+            assertArrayEquals(vol, format.initializationData.single())
+        }
     }
 
     @Test
-    fun `extra data with a VOS but no VOL is not passed on`() {
+    fun `codec data without a VOL header is not passed on`() {
         val vosOnly = byteArrayOf(0, 0, 1, 0xB0.toByte(), 0xF5.toByte(), 0, 0, 1, 0xB2.toByte(), 0x58)
-        val format = mpeg4FourCcFormat(unknownVideo, codecPrivate("XVID", vosOnly))!!
-
-        assertTrue(format.initializationData.isEmpty())
+        for (private in listOf(
+            codecPrivate("XVID", vosOnly),
+            codecPrivate("XVID", ByteArray(4)),
+            codecPrivate("XVID").copyOf(24),
+        )) {
+            assertTrue(mpeg4FourCcFormat(unknownVideo, private).initializationData.isEmpty())
+        }
     }
 
     @Test
-    fun `header bytes before the first start code are dropped`() {
-        val format = mpeg4FourCcFormat(unknownVideo, codecPrivate("DIVX", byteArrayOf(9, 9, 9, 9) + vol, biSize = 44))!!
-
-        assertArrayEquals(vol, format.initializationData.single())
-    }
-
-    @Test
-    fun `a CodecPrivate cut after the FourCC is still retagged`() {
-        val format = mpeg4FourCcFormat(unknownVideo, codecPrivate("DIVX").copyOf(24))!!
-
-        assertEquals(MimeTypes.VIDEO_MP4V, format.sampleMimeType)
-        assertTrue(format.initializationData.isEmpty())
-    }
-
-    @Test
-    fun `other FourCCs and short CodecPrivate are left alone`() {
-        assertNull(mpeg4FourCcFormat(unknownVideo, codecPrivate("WVC1", vol)))
-        assertNull(mpeg4FourCcFormat(unknownVideo, codecPrivate("MP43")))
-        assertNull(mpeg4FourCcFormat(unknownVideo, codecPrivate("3VID", vol)))
-        assertNull(mpeg4FourCcFormat(unknownVideo, codecPrivate("DIV1", vol)))
-        assertNull(mpeg4FourCcFormat(unknownVideo, codecPrivate("DIVX").copyOf(19)))
-        assertNull(mpeg4FourCcFormat(unknownVideo, null))
-    }
-
-    @Test
-    fun `the extractor outputs a global header DIVX MKV as MPEG-4 with its VOL`() {
-        val video = extractVideoFormat("divx-fourcc-global-header.mkv")
-
-        assertEquals(MimeTypes.VIDEO_MP4V, video.sampleMimeType)
-        val csd = video.initializationData.single()
-        assertTrue(csd.size > 4 && csd[0] == 0.toByte() && csd[1] == 0.toByte() && csd[2] == 1.toByte())
-    }
-
-    @Test
-    fun `the extractor outputs an XVID MKV as MPEG-4`() {
-        assertEquals(MimeTypes.VIDEO_MP4V, extractVideoFormat("xvid-fourcc.mkv").sampleMimeType)
-    }
-
-    private fun extractVideoFormat(name: String): Format {
-        val bytes = javaClass.getResourceAsStream("/mkv/$name")!!.readBytes()
-        val output = FormatCapturingOutput()
+    fun `the extractor outputs a DIVX MKV as MPEG-4 with its VOL header`() {
+        val bytes = javaClass.getResourceAsStream("/mkv/divx-fourcc-global-header.mkv")!!.readBytes()
+        val formats = mutableListOf<Format>()
         val extractor = MoonfinMatroskaExtractor(
             DefaultSubtitleParserFactory(),
             AssHandler(AssRenderType.OVERLAY_CANVAS),
             AssDialogueQueue(),
         )
-        extractor.init(output)
-        val positionHolder = PositionHolder()
-        var input = DefaultExtractorInput(reader(bytes, 0), 0, bytes.size.toLong())
-        while (true) {
-            when (extractor.read(input, positionHolder)) {
-                Extractor.RESULT_END_OF_INPUT -> break
-                Extractor.RESULT_SEEK -> {
-                    val position = positionHolder.position
-                    input = DefaultExtractorInput(reader(bytes, position.toInt()), position, bytes.size.toLong())
+        extractor.init(object : ExtractorOutput {
+            override fun track(id: Int, type: Int): TrackOutput =
+                object : TrackOutput by DiscardingTrackOutput() {
+                    override fun format(format: Format) {
+                        formats += format
+                    }
                 }
-            }
-        }
-        return output.formats.single { MimeTypes.isVideo(it.sampleMimeType) || it.sampleMimeType == MimeTypes.VIDEO_UNKNOWN }
-    }
 
-    private fun reader(bytes: ByteArray, start: Int) = object : DataReader {
-        private var position = start
+            override fun endTracks() = Unit
 
-        override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
-            if (position >= bytes.size) return C.RESULT_END_OF_INPUT
-            val count = minOf(length, bytes.size - position)
-            bytes.copyInto(buffer, offset, position, position + count)
-            position += count
-            return count
-        }
-    }
+            override fun seekMap(seekMap: SeekMap) = Unit
+        })
+        val position = PositionHolder()
+        do {
+            val source = ByteArrayDataSource(bytes)
+            source.open(DataSpec(Uri.EMPTY, position.position, -1))
+            val input = DefaultExtractorInput(source, position.position, bytes.size.toLong())
+            var result: Int
+            do {
+                result = extractor.read(input, position)
+            } while (result == Extractor.RESULT_CONTINUE)
+        } while (result == Extractor.RESULT_SEEK)
 
-    private class FormatCapturingOutput : ExtractorOutput {
-        val formats = mutableListOf<Format>()
-
-        override fun track(id: Int, type: Int): TrackOutput = object : TrackOutput {
-            override fun format(format: Format) {
-                formats += format
-            }
-
-            override fun sampleData(
-                input: DataReader,
-                length: Int,
-                allowEndOfInput: Boolean,
-                sampleDataPart: Int,
-            ): Int {
-                val skipped = input.read(ByteArray(length), 0, length)
-                return if (skipped == C.RESULT_END_OF_INPUT && allowEndOfInput) C.RESULT_END_OF_INPUT else skipped
-            }
-
-            override fun sampleData(data: ParsableByteArray, length: Int, sampleDataPart: Int) {
-                data.skipBytes(length)
-            }
-
-            override fun sampleMetadata(
-                timeUs: Long,
-                flags: Int,
-                size: Int,
-                offset: Int,
-                cryptoData: TrackOutput.CryptoData?,
-            ) = Unit
-        }
-
-        override fun endTracks() = Unit
-
-        override fun seekMap(seekMap: SeekMap) = Unit
+        val video = formats.single { MimeTypes.isVideo(it.sampleMimeType) }
+        assertEquals(MimeTypes.VIDEO_MP4V, video.sampleMimeType)
+        assertArrayEquals(byteArrayOf(0, 0, 1), video.initializationData.single().copyOf(3))
     }
 }

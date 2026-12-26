@@ -271,18 +271,14 @@ object MediaCodecCapabilities {
         val supportsVc1 = hasCodecForMime(MIME_VIDEO_VC1, codecInfos) ||
             hasCodecForMime(MIME_VIDEO_VC1_ALIAS, codecInfos)
         val supportsMpeg4 = hasCodecForMime(MediaFormat.MIMETYPE_VIDEO_MPEG4, codecInfos)
-        // On Fire TV, MediaTek's MPEG-4 decoder lists Advanced Simple Profile but ships
-        // without its DivX library and shows no B-frames: the picture moves at a third or
-        // half of the frame rate with no error to recover on (Fire TV Stick 4K, AFTMM).
-        val mpeg4AspDropsBFrames = supportsMpeg4 &&
-            Build.MANUFACTURER.equals("Amazon", ignoreCase = true) &&
-            codecInfos.any { info ->
-                !info.isEncoder &&
-                    isMediaTek(info) &&
-                    info.supportedTypes.any { type ->
-                        type.equals(MediaFormat.MIMETYPE_VIDEO_MPEG4, ignoreCase = true)
-                    }
-            }
+        // Fire TV's MediaTek MPEG-4 decoder lists Advanced Simple Profile but shows none
+        // of its B-frames, so the picture moves at a third or half of the frame rate with
+        // no error to recover on.
+        val mpeg4AspDropsBFrames = Build.MANUFACTURER.equals("Amazon", ignoreCase = true) &&
+            hasCodecForMime(
+                MediaFormat.MIMETYPE_VIDEO_MPEG4,
+                codecInfos.filter { isMediaTek(it) }.toTypedArray(),
+            )
 
         val maxResolutionAvc = getMaxResolution(MediaFormat.MIMETYPE_VIDEO_AVC, codecInfos)
         val maxResolutionHevc = getMaxResolution(MediaFormat.MIMETYPE_VIDEO_HEVC, codecInfos)

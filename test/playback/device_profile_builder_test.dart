@@ -2145,33 +2145,26 @@ void main() {
       expect(_videoProfileCondition(profile, 'mpeg4'), 'Equals');
     });
 
-    List<Map<dynamic, dynamic>> mpeg4Conditions(Map<String, dynamic> profile) {
-      final codecProfile = (profile['CodecProfiles'] as List<dynamic>)
-          .cast<Map<dynamic, dynamic>>()
-          .firstWhere((p) => p['Type'] == 'Video' && p['Codec'] == 'mpeg4');
-      return (codecProfile['Conditions'] as List<dynamic>)
-          .cast<Map<dynamic, dynamic>>();
-    }
+    test('a decoder that shows no ASP B-frames keeps to Simple Profile', () {
+      List<String> conditions({required bool asp}) {
+        final profile = DeviceProfileBuilder.build(
+          supportsMpeg4: true,
+          supportsMpeg4Asp: asp,
+        );
+        final mpeg4 = (profile['CodecProfiles'] as List<dynamic>)
+            .cast<Map<dynamic, dynamic>>()
+            .firstWhere((p) => p['Type'] == 'Video' && p['Codec'] == 'mpeg4');
+        return [
+          for (final c in mpeg4['Conditions'] as List<dynamic>)
+            '${c['Condition']} ${c['Value']}',
+        ];
+      }
 
-    test('a decoder that shows no ASP B-frames transcodes ASP only', () {
-      final profile = DeviceProfileBuilder.build(
-        supportsMpeg4: true,
-        supportsMpeg4Asp: false,
-      );
-
-      expect(
-        mpeg4Conditions(profile).map((c) => '${c['Condition']} ${c['Value']}'),
-        <String>['NotEquals none', 'NotEquals Advanced Simple Profile'],
-      );
-    });
-
-    test('a decoder that handles ASP gets no profile limit', () {
-      final profile = DeviceProfileBuilder.build(supportsMpeg4: true);
-
-      expect(
-        mpeg4Conditions(profile).map((c) => '${c['Condition']} ${c['Value']}'),
-        <String>['NotEquals none'],
-      );
+      expect(conditions(asp: true), ['NotEquals none']);
+      expect(conditions(asp: false), [
+        'NotEquals none',
+        'EqualsAny Simple Profile|simple',
+      ]);
     });
   });
 

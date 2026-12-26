@@ -10147,7 +10147,7 @@
     "@performanceModeStandard": {
         "description": "Performance option: never hold back"
     },
-    "performanceModeReduced": "低負載",
+    "performanceModeReduced": "精簡",
     "@performanceModeReduced": {
         "description": "Performance option: always hold back"
     },

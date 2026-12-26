@@ -15,6 +15,7 @@ class _TestBackend extends Fake implements PlayerBackend {
   Duration currentPosition = Duration.zero;
   Duration currentDuration = Duration.zero;
   Completer<void>? playGate;
+  Completer<void>? stopGate;
 
   void emitPosition(Duration position) {
     currentPosition = position;
@@ -119,7 +120,12 @@ class _TestBackend extends Fake implements PlayerBackend {
   Future<void> resume() async => playing = true;
 
   @override
-  Future<void> stop() async => playing = false;
+  Future<void> stop() async {
+    playing = false;
+    final gate = stopGate;
+    stopGate = null;
+    await gate?.future;
+  }
 
   @override
   Future<void> setSubtitleRendererMode(SubtitleRendererMode mode) async {}
@@ -137,6 +143,7 @@ class _ReplanningResolver extends MediaStreamResolver
     implements StreamReplanner {
   Completer<void>? replanGate;
   bool replans = true;
+  StreamPlayMethod replannedMethod = StreamPlayMethod.transcode;
   bool refuse = false;
   // A local Silo extra has no streams, only the codec the plan names.
   bool knowsStreams = true;
@@ -193,7 +200,7 @@ class _ReplanningResolver extends MediaStreamResolver
       streamUrl: '${current.streamUrl}+${requests.length}',
       mediaSourceId: current.mediaSourceId,
       playSessionId: current.playSessionId,
-      playMethod: StreamPlayMethod.transcode,
+      playMethod: replannedMethod,
     );
   }
 }
@@ -262,6 +269,12 @@ void main() {
 
   tearDown(() => manager.dispose());
 
+  void failDecoder() => backend.errors.add(<String, dynamic>{
+    'event': 'playerError',
+    'recoverable': true,
+    'kind': 'video_decoder_failure',
+  });
+
   Future<void> start() async {
     await manager.playItems(<dynamic>[
       <String, dynamic>{'Id': 'movie', 'Type': 'Movie'},
@@ -277,11 +290,7 @@ void main() {
     final gate = Completer<void>();
     resolver.replanGate = gate;
     try {
-      backend.errors.add(<String, dynamic>{
-        'event': 'playerError',
-        'recoverable': true,
-        'kind': 'video_decoder_failure',
-      });
+      failDecoder();
       await pumpEventQueue(times: 5);
       expect(resolver.requests, hasLength(1));
       expect(resolver.requests.single.reason, ReplanReason.failure);
@@ -315,11 +324,7 @@ void main() {
     final gate = Completer<void>();
     resolver.replanGate = gate;
     try {
-      backend.errors.add(<String, dynamic>{
-        'event': 'playerError',
-        'recoverable': true,
-        'kind': 'video_decoder_failure',
-      });
+      failDecoder();
       await pumpEventQueue(times: 5);
       expect(resolver.requests, hasLength(1));
       await manager.playItems(<dynamic>[
@@ -345,11 +350,7 @@ void main() {
     final gate = Completer<void>();
     resolver.replanGate = gate;
     try {
-      backend.errors.add(<String, dynamic>{
-        'event': 'playerError',
-        'recoverable': true,
-        'kind': 'video_decoder_failure',
-      });
+      failDecoder();
       await pumpEventQueue(times: 5);
       expect(resolver.requests, hasLength(1));
       await manager.playItems(<dynamic>[
@@ -422,16 +423,10 @@ void main() {
 
   test('a refused decoder-recovery replan resolves afresh without the codec',
       () async {
-    await manager.playItems(<dynamic>[
-      <String, dynamic>{'Id': 'movie', 'Type': 'Movie'},
-    ]);
+    await start();
     expect(_directVideo(resolver.resolveProfiles.single), 'h264,hevc');
     resolver.refuse = true;
-    backend.errors.add(<String, dynamic>{
-      'event': 'playerError',
-      'recoverable': true,
-      'kind': 'video_decoder_failure',
-    });
+    failDecoder();
     await pumpEventQueue(times: 10);
     expect(resolver.requests, hasLength(1));
     expect(resolver.resolves, 2);
@@ -447,11 +442,7 @@ void main() {
     await manager.playItems(<dynamic>[
       <String, dynamic>{'Id': 'extra', 'Type': 'Video'},
     ]);
-    backend.errors.add(<String, dynamic>{
-      'event': 'playerError',
-      'recoverable': true,
-      'kind': 'video_decoder_failure',
-    });
+    failDecoder();
     await pumpEventQueue(times: 10);
     expect(_directVideo(resolver.requests.single.deviceProfile), 'h264');
   });
@@ -461,11 +452,7 @@ void main() {
       <String, dynamic>{'Id': 'one', 'Type': 'Episode'},
       <String, dynamic>{'Id': 'two', 'Type': 'Episode'},
     ]);
-    backend.errors.add(<String, dynamic>{
-      'event': 'playerError',
-      'recoverable': true,
-      'kind': 'video_decoder_failure',
-    });
+    failDecoder();
     await pumpEventQueue(times: 10);
     expect(_directVideo(resolver.requests.single.deviceProfile), 'h264');
 
@@ -488,17 +475,11 @@ void main() {
         await pumpEventQueue(times: 5);
         expect(backend.payloads, hasLength(1));
 
-        // Decoder failure arrives before initial play() returns.
-        backend.errors.add(<String, dynamic>{
-          'event': 'playerError',
-          'recoverable': true,
-          'kind': 'video_decoder_failure',
-        });
+        failDecoder();
         await pumpEventQueue(times: 5);
         expect(resolver.requests, hasLength(1));
 
-        // Initial play() returns while replan is still in flight; its preempted
-        // cleanup must not report a stop for the session being replanned.
+        // The first start returns preempted while the replan is on its way.
         firstPlayGate.complete();
         await initialPlay;
         expect(service.stops, isEmpty);
@@ -523,27 +504,16 @@ void main() {
   test(
     'a late video_decoder_failure during replan does not stop the session',
     () async {
-      await manager.playItems(<dynamic>[
-        <String, dynamic>{'Id': 'movie', 'Type': 'Movie'},
-      ]);
+      await start();
       final replanGate = Completer<void>();
       resolver.replanGate = replanGate;
       try {
-        backend.errors.add(<String, dynamic>{
-          'event': 'playerError',
-          'recoverable': true,
-          'kind': 'video_decoder_failure',
-        });
+        failDecoder();
         await pumpEventQueue(times: 5);
         expect(resolver.requests, hasLength(1));
 
-        // A second stale failure from the old player while replan is still in
-        // flight must be suppressed rather than stopping the session.
-        backend.errors.add(<String, dynamic>{
-          'event': 'playerError',
-          'recoverable': true,
-          'kind': 'video_decoder_failure',
-        });
+        // The old player reports again while the replan is on its way.
+        failDecoder();
         await pumpEventQueue(times: 5);
         expect(service.stops, isEmpty);
 
@@ -561,6 +531,89 @@ void main() {
       }
     },
   );
+
+  test('a track change during startup keeps the session', () async {
+    final playGate = Completer<void>();
+    backend.playGate = playGate;
+    final replanGate = Completer<void>();
+    resolver.replanGate = replanGate;
+    final started = start();
+    await pumpEventQueue(times: 5);
+    final change = manager.changeAudioTrack(3);
+    await pumpEventQueue(times: 5);
+    expect(resolver.requests.single.reason, ReplanReason.trackChange);
+    playGate.complete();
+    await started;
+    replanGate.complete();
+    await change;
+    expect(service.stops, isEmpty);
+    expect(resolver.resolves, 1);
+  });
+
+  test('a decoder failure while a track change opens keeps the session',
+      () async {
+    await start();
+    resolver.replannedMethod = StreamPlayMethod.directStream;
+    final playGate = Completer<void>();
+    backend.playGate = playGate;
+    final change = manager.changeAudioTrack(3);
+    await pumpEventQueue(times: 10);
+    expect(backend.payloads, hasLength(2));
+    failDecoder();
+    await pumpEventQueue(times: 10);
+    playGate.complete();
+    await change;
+    await pumpEventQueue(times: 10);
+    expect(resolver.requests.last.reason, ReplanReason.failure);
+    expect(service.stops, isEmpty);
+    expect(resolver.resolves, 1);
+  });
+
+  test('stopping before the recovery replans still stops the session',
+      () async {
+    await start();
+    final gate = Completer<void>();
+    backend.stopGate = gate;
+    failDecoder();
+    await pumpEventQueue(times: 5);
+    final stopped = manager.stop();
+    await pumpEventQueue(times: 5);
+    gate.complete();
+    await stopped;
+    await pumpEventQueue(times: 10);
+    expect(resolver.requests, isEmpty);
+    expect(service.stops, ['https://example.test/session-1/plan-1']);
+  });
+
+  test('a decoder failure of the reopened source is not dropped as the old '
+      'player\'s', () async {
+    await start();
+    final playGate = Completer<void>();
+    backend.playGate = playGate;
+    final change = manager.changeAudioTrack(3);
+    await pumpEventQueue(times: 10);
+    expect(backend.payloads, hasLength(2));
+    failDecoder();
+    await pumpEventQueue(times: 10);
+    playGate.complete();
+    await change;
+    await pumpEventQueue(times: 10);
+    expect(
+      service.stops,
+      contains('https://example.test/session-1/plan-1+1'),
+    );
+  });
+
+  test('a decoder failure on a session the resolver can\'t replan keeps the '
+      'codec in the profile', () async {
+    resolver.replans = false;
+    await start();
+    failDecoder();
+    await pumpEventQueue(times: 10);
+    expect(resolver.requests, isEmpty);
+    expect(resolver.resolves, 2);
+    expect(_directVideo(resolver.resolveProfiles.last), 'h264,hevc');
+  });
 
   test(
     'a session the resolver can\'t replan is stopped and resolved',

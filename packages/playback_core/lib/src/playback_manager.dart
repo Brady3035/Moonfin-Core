@@ -86,45 +86,39 @@ void stripVetoedAudioCodecs(
 
 /// Removes [vetoedCodecs] from every video codec list in [profile], so the
 /// server re-encodes a video codec this device failed to decode instead of
-/// sending the original file or copying it into a remux. Entries emptied by
-/// it are dropped, as for audio, and so are the vetoed codecs' video codec
-/// profiles: their resolution and HDR limits no longer describe anything the
-/// server may send.
+/// sending the original file or copying it into a remux. Their video codec
+/// profiles go too, so a limit that only held for them doesn't pass for the
+/// device's.
 void stripVetoedVideoCodecs(
   Map<String, dynamic> profile,
   Set<String> vetoedCodecs,
 ) {
   _stripVetoedCodecs(profile, vetoedCodecs, 'VideoCodec');
-  if (vetoedCodecs.isEmpty) return;
-  final lowered = vetoedCodecs.map((c) => c.toLowerCase()).toSet();
-  final entries = profile['CodecProfiles'];
-  if (entries is! List) return;
-  entries.removeWhere((entry) {
-    if (entry is! Map || entry['Type'] != 'Video') return false;
-    final codecs = entry['Codec'];
-    if (codecs is! String || codecs.isEmpty) return false;
-    final kept = codecs
-        .split(',')
-        .where((c) => !lowered.contains(c.trim().toLowerCase()))
-        .toList();
-    if (kept.isEmpty) return true;
-    entry['Codec'] = kept.join(',');
-    return false;
-  });
+  _stripVetoedCodecs(
+    profile,
+    vetoedCodecs,
+    'Codec',
+    lists: const ['CodecProfiles'],
+    type: 'Video',
+  );
 }
 
 void _stripVetoedCodecs(
   Map<String, dynamic> profile,
   Set<String> vetoedCodecs,
-  String field,
-) {
+  String field, {
+  List<String> lists = const ['DirectPlayProfiles', 'TranscodingProfiles'],
+  String? type,
+}) {
   if (vetoedCodecs.isEmpty) return;
   final lowered = vetoedCodecs.map((c) => c.toLowerCase()).toSet();
-  for (final key in const ['DirectPlayProfiles', 'TranscodingProfiles']) {
+  for (final key in lists) {
     final entries = profile[key];
     if (entries is! List) continue;
     entries.removeWhere((entry) {
-      if (entry is! Map) return false;
+      if (entry is! Map || (type != null && entry['Type'] != type)) {
+        return false;
+      }
       final codecs = entry[field];
       if (codecs is! String || codecs.isEmpty) return false;
       final kept = codecs
@@ -329,8 +323,8 @@ class PlaybackManager implements AudioOwnable {
   bool _streamRecoveryInFlight = false;
   final Set<String> _vetoedAudioCodecs = <String>{};
 
-  /// Video codecs this item's device failed to decode (a typed decoder
-  /// failure), kept off every later resolve and replan of the item.
+  /// Video codecs this device failed to decode, kept off every later resolve
+  /// and replan of the item.
   final Set<String> _vetoedVideoCodecs = <String>{};
   bool _suppressNextGenericBackendError = false;
   // A paired generic `error` is suppressed only when its ID matches the typed
@@ -361,9 +355,8 @@ class PlaybackManager implements AudioOwnable {
   /// channel the same id.
   final _liveStreamReleaseClaimed = Expando<bool>();
 
-  /// Resolutions whose server session was handed off to [StreamReplanner.replan],
-  /// so a preempted startup returning late doesn't stop the session it is still
-  /// using.
+  /// Streams whose session a re-resolve kept for a replan, so a startup that
+  /// returns preempted meanwhile doesn't stop the session still in use.
   final _replannedResolutions = Expando<bool>();
 
   /// Live recovery budget. Attempt 1 resumes in place (re-resolving if the
@@ -2295,17 +2288,16 @@ class PlaybackManager implements AudioOwnable {
 
   /// Records [resolution]'s video codec as one this device can't decode, so
   /// the recovery and every later resolve of the item get it re-encoded.
-  /// H.264 stays: it is what servers transcode to.
+  /// Only for a session the server can replan. H.264 stays, since it's what
+  /// the server transcodes to.
   void _vetoSourceVideoCodec(StreamResolutionResult resolution) {
+    if (_replannerFor(resolution) == null) return;
     final codec =
-        (_sourceVideoCodec(resolution) ?? resolution.videoCodec?.toLowerCase())
-            ?.trim();
-    if (codec == null || codec.isEmpty || codec == 'h264') return;
-    _vetoedVideoCodecs.add(codec);
+        _sourceVideoCodec(resolution) ?? resolution.videoCodec?.toLowerCase();
+    if (codec == null || codec == 'h264') return;
     // The profile names HEVC under both of its labels.
-    if (codec == 'hevc' || codec == 'h265') {
-      _vetoedVideoCodecs.addAll(const ['hevc', 'h265']);
-    }
+    const hevc = {'hevc', 'h265'};
+    _vetoedVideoCodecs.addAll(hevc.contains(codec) ? hevc : {codec});
   }
 
   /// The resolver as a [StreamCredentialRefresher] for [current]'s stream,
@@ -2913,14 +2905,10 @@ class PlaybackManager implements AudioOwnable {
       // it finishes as a normal start and reports a start for a session whose
       // stop already went out.
       ++_playbackSessionToken;
-      // That startup, or a re-resolve's startup this recovery queues behind,
-      // returns as preempted. Mark the stream it would stop now, before the
-      // queue, when the recovery is going to replan its session instead.
-      final replanning = _currentResolution ?? _lastPlaybackResolution;
-      if (replanning != null &&
-          !replanning.isLocalMedia &&
-          _replannerFor(replanning) != null) {
-        _replannedResolutions[replanning] = true;
+      // The re-resolve marks the session too, but it can wait behind another
+      // one while that startup returns.
+      if (resolution != null && _replannerFor(resolution) != null) {
+        _replannedResolutions[resolution] = true;
       }
       try {
         await _reResolveAtCurrentPosition(
@@ -4083,14 +4071,11 @@ class PlaybackManager implements AudioOwnable {
         autoPlay = autoPlayIntent();
         backendMediaPayload['autoPlay'] = autoPlay;
       }
+      // From here a decoder failure is the new source's.
+      if (reopening) _reResolveStoppingOldPlayer = false;
       // Reset before the source opens, not after: web (and possibly
       // MediaKit) can emit playing/non-buffering from inside `open`, before
       // it returns, and a reset placed after would erase that first frame.
-      // A re-resolve's reopen also lifts its teardown gate here, so the new
-      // source's own video_decoder_failure events surface while the old
-      // player's late errors stayed suppressed through the resolve/replan.
-      // Only the reopen: another startup still running doesn't own the gate.
-      if (reopening) _reResolveStoppingOldPlayer = false;
       _liveFrameSeenSinceOpen = false;
       _liveResumedInPlace = false;
       await _backend!.play(
@@ -5709,58 +5694,58 @@ class PlaybackManager implements AudioOwnable {
         : null;
     if (replanFrom != null) {
       _replannedResolutions[replanFrom] = true;
-      if (progressGeneration != null) {
-        progressGeneration.replanned = true;
-      }
+      progressGeneration?.replanned = true;
     }
 
     // Stop the backend before tearing down the server session so the old
     // player can't fetch segments of a killed transcode and surface a
     // spurious source error. The flag stays set through the whole teardown
-    // and resolve/replan until the replacement opens in _backend.play(),
-    // because the dying player's error events arrive asynchronously.
+    // and the resolve after it, until the new source opens, because the
+    // dying player's error events arrive asynchronously.
     final teardownEpoch = _itemEpoch;
     _teardownEpoch = teardownEpoch;
     _reResolveStoppingOldPlayer = true;
     try {
-      try {
-        await _backend?.stop();
-      } catch (_) {}
+      await _backend?.stop();
+    } catch (_) {}
 
-      if (item != null && resolution != null && replanFrom == null) {
-        final stopReport = _service?.onPlaybackStop(
-          item,
-          resolution,
-          currentPos,
-          releaseLiveStream: _claimLiveStreamRelease(resolution),
-        );
-        if (resolution.playMethod == StreamPlayMethod.directPlay) {
-          // No server-side job to tear down, so don't delay the restart.
-          if (stopReport != null) {
-            unawaited(stopReport.catchError((_) {}));
-          }
-        } else {
-          // The server kills the old encoder job on the stop report. The
-          // ActiveEncodings delete is the deterministic backstop, since the
-          // stop report is skipped for audiobooks and can fail transiently.
-          try {
-            await Future.wait([
-              if (stopReport != null) stopReport,
-              if (_service != null) _service!.stopTranscoding(resolution),
-            ]).timeout(const Duration(seconds: 3));
-          } catch (_) {}
+    if (item != null && resolution != null && replanFrom == null) {
+      final stopReport = _service?.onPlaybackStop(
+        item,
+        resolution,
+        currentPos,
+        releaseLiveStream: _claimLiveStreamRelease(resolution),
+      );
+      if (resolution.playMethod == StreamPlayMethod.directPlay) {
+        // No server-side job to tear down, so don't delay the restart.
+        if (stopReport != null) {
+          unawaited(stopReport.catchError((_) {}));
         }
+      } else {
+        // The server kills the old encoder job on the stop report. The
+        // ActiveEncodings delete is the deterministic backstop, since the
+        // stop report is skipped for audiobooks and can fail transiently.
+        try {
+          await Future.wait([
+            if (stopReport != null) stopReport,
+            if (_service != null) _service!.stopTranscoding(resolution),
+          ]).timeout(const Duration(seconds: 3));
+        } catch (_) {}
       }
+    }
 
-      if (shouldProceed != null && !shouldProceed()) {
-        return;
-      }
+    if (shouldProceed != null && !shouldProceed()) {
+      _reResolveStoppingOldPlayer = false;
+      if (_teardownEpoch == teardownEpoch) _teardownEpoch = null;
+      return;
+    }
 
-      if (!isErrorRecovery) {
-        _lastTrackSwitchReResolveAt = DateTime.now();
-        _transcodeSwitchRecoveryConsumed = false;
-      }
+    if (!isErrorRecovery) {
+      _lastTrackSwitchReResolveAt = DateTime.now();
+      _transcodeSwitchRecoveryConsumed = false;
+    }
 
+    try {
       await _playCurrentItem(
         startPosition: currentPos,
         enableDirectPlay: !forceTranscode && !disableDirectPlay,

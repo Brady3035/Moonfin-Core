@@ -279,71 +279,61 @@ void main() {
     );
   });
 
-  test(
-    'a replan rebuilds client capabilities from an updated deviceProfile',
-    () async {
-      final s = await _started(_reanchored());
-      final vetoedProfile =
-          jsonDecode(jsonEncode(_profile)) as Map<String, dynamic>;
-      for (final p in (vetoedProfile['DirectPlayProfiles'] as List)) {
-        final map = p as Map<String, dynamic>;
-        if (map['AudioCodec'] is String) {
-          map['AudioCodec'] = (map['AudioCodec'] as String)
-              .split(',')
-              .where((c) => c.trim().toLowerCase() != 'eac3')
-              .join(',');
-        }
-      }
-      await s.resolver.replan(
+  test('only a failure replan reads the capabilities again, and the session '
+      'keeps them', () async {
+    final s = await _started(_reanchored());
+    final start = s.server.bodies(startPath).single;
+    final withoutHevc =
+        jsonDecode(jsonEncode(_profile)) as Map<String, dynamic>;
+    stripVetoedVideoCodecs(withoutHevc, {'hevc', 'h265'});
+    var stream = s.stream;
+    Future<Map<String, dynamic>> replan(
+      ReplanReason reason,
+      Map<String, dynamic> profile,
+    ) async {
+      stream = await s.resolver.replan(
         _item,
-        s.stream,
+        stream,
         ReplanRequest(
-          reason: ReplanReason.failure,
+          reason: reason,
           position: const Duration(minutes: 1),
-          deviceProfile: vetoedProfile,
-          enableDirectPlay: false,
-          enableDirectStream: false,
-        ),
-      );
-      final body = s.server.bodies(_replanPath).single;
-      expect(siloSchemaErrors('PlaybackReplanBody', body), isEmpty);
-      final caps = body['client_capabilities'] as Map;
-      expect(caps['codecs_audio'], isNot(contains('eac3')));
-    },
-  );
-
-  test(
-    'a replan with a vetoed video codec offers it nowhere, so Silo re-encodes',
-    () async {
-      final s = await _started(_reanchored());
-      final profile = jsonDecode(jsonEncode(_profile)) as Map<String, dynamic>;
-      stripVetoedVideoCodecs(profile, {'hevc', 'h265'});
-      await s.resolver.replan(
-        _item,
-        s.stream,
-        ReplanRequest(
-          reason: ReplanReason.failure,
-          position: Duration.zero,
           deviceProfile: profile,
-          enableDirectPlay: false,
-          enableDirectStream: false,
         ),
       );
-      final body = s.server.bodies(_replanPath).single;
-      expect(siloSchemaErrors('PlaybackReplanBody', body), isEmpty);
-      final start = s.server.bodies(startPath).single;
-      expect(
-        (start['client_capabilities'] as Map)['codecs_video'],
-        contains('hevc'),
-      );
-      final caps = body['client_capabilities'] as Map;
-      expect(caps['codecs_video'], isNot(contains('hevc')));
-      expect(caps['codecs_video'], contains('h264'));
-      final hls =
-          ((body['client_playback_context'] as Map)['deliveries'] as Map)['hls']
-              as Map;
-      expect(hls['video_codecs'], isNot(contains('hevc')));
-      expect(hls['video_codecs'], contains('h264'));
-    },
-  );
+      return s.server.bodies(_replanPath).last;
+    }
+
+    for (final reason in const [
+      ReplanReason.seek,
+      ReplanReason.trackChange,
+      ReplanReason.qualityChange,
+    ]) {
+      final body = await replan(reason, withoutHevc);
+      for (final part in const [
+        'client_features',
+        'client_capabilities',
+        'client_playback_context',
+      ]) {
+        expect(body[part], start[part], reason: '${reason.name} $part');
+      }
+    }
+
+    final unchanged = await replan(ReplanReason.failure, _profile);
+    expect(unchanged['client_capabilities'], start['client_capabilities']);
+
+    List<dynamic> video(Map<String, dynamic> body) =>
+        (body['client_capabilities'] as Map)['codecs_video'] as List;
+    final failed = await replan(ReplanReason.failure, withoutHevc);
+    expect(siloSchemaErrors('PlaybackReplanBody', failed), isEmpty);
+    expect(video(start), contains('hevc'));
+    expect(video(failed), isNot(contains('hevc')));
+    expect(video(failed), contains('h264'));
+    final hls =
+        ((failed['client_playback_context'] as Map)['deliveries'] as Map)['hls']
+            as Map;
+    expect(hls['video_codecs'], isNot(contains('hevc')));
+
+    final later = await replan(ReplanReason.seek, _profile);
+    expect(video(later), isNot(contains('hevc')));
+  });
 }
